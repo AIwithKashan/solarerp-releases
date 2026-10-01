@@ -1,12 +1,11 @@
 {
-    "version": "2.1.4",
-    "releaseDate": "2026-09-23",
+    "version": "2.1.5",
+    "releaseDate": "2026-10-01",
     "downloadUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.0.6/SolarERP-Setup-v2.exe",
     "changelog": [
-        "Receivables Fix: Accurately links all sales dues, credit balances, and udhaars directly into the Receivables ledger",
-        "Direct Statement Navigation: Clicking the Statement button on any customer or supplier now immediately opens and loads that exact party's ledger statement",
-        "From Date, To Date & All Time Filters: Added From/To date inputs and '⚡ All Time' preset buttons to Payables & Receivables and Account Statements",
-        "Fixed Back Button: Positioned the back arrow button cleanly inside the report headers so it is never clipped or covered by the top app bar"
+        "Account Creation Fix: Fixed 'Unknown argument monthly_salary' error when creating or updating Customer, Supplier, and other accounts.",
+        "Universal Compatibility: Decoupled optional staff salary fields from Prisma engine schema validation for seamless cross-version operation.",
+        "Auto Salary Synchronization: Safe SQL background sync ensures staff salaries persist properly without schema validation conflicts."
     ],
-    "patchUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.1.4/SolarERP-Patch.zip"
+    "patchUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.1.5/SolarERP-Patch.zip"
 }

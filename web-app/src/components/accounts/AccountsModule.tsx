@@ -349,7 +349,7 @@ function AccountForm({
       account_title:  form.title.trim(),
       region:         form.area.trim(),
       contact_number: form.contact.trim() || null,
-      monthly_salary: form.type === 'Staff' && form.monthly_salary ? parseFloat(form.monthly_salary) : 0,
+      monthly_salary: form.type === 'Staff' && form.monthly_salary ? parseFloat(form.monthly_salary) : undefined,
     };
 
     if (editTarget) {
