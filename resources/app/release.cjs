@@ -27,7 +27,7 @@ async function check(){
 function verify(bytes,hash){
   if(crypto.createHash('sha256').update(bytes).digest('hex')!==hash) throw Error('Update checksum mismatch');
 }
-function register(win,demo){
+function register(win){
   const {app,ipcMain,dialog}=require('electron');
   let busy=false,notified='';
   function handle(channel,fn){
@@ -64,7 +64,7 @@ function register(win,demo){
       const helper=spawn(path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'),
         ['-NoProfile','-NonInteractive','-Command',fs.readFileSync(path.join(__dirname,'install.ps1'),'utf8')],
         {cwd:dir,windowsHide:true,detached:true,stdio:'ignore',env:{...process.env,ERP_PARENT:String(process.pid),
-        ERP_ROOT:root,ERP_EXE:process.execPath,ERP_HASH:info.sha256,ERP_MODE:demo?'demo':'normal'}});
+        ERP_ROOT:root,ERP_EXE:process.execPath,ERP_HASH:info.sha256}});
       await new Promise((resolve,reject)=>{helper.once('spawn',resolve);helper.once('error',reject)});
       helper.unref();
       app.quit();
@@ -72,13 +72,6 @@ function register(win,demo){
   }
   handle('erp:check',check);
   handle('erp:install',async()=>prompt(await check(),false));
-  handle('erp:switch',async()=>{
-    if(busy)return;
-    const res=await dialog.showMessageBox(win,{buttons:['Cancel','Restart'],defaultId:0,cancelId:0,
-      message:demo?'Return to the working database?':'Open the separate January 2026 demo?',
-      detail:'Save your work first. The demo uses a separate file. A normal launch opens the working database.'});
-    if(res.response===1&&!busy){app.relaunch({args:demo?[]:['--solar-demo']});app.quit()}
-  });
   const auto=()=>check().then(i=>prompt(i,true)).catch(e=>console.warn('Update check:',e.message));
   setTimeout(auto,8000).unref();
   setInterval(auto,6*3600000).unref();

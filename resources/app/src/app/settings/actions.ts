@@ -169,7 +169,6 @@ export async function getDatabasePathInfo(): Promise<ActionResult<DatabaseLocati
 
 export async function switchDatabasePath(newDirPath: string, copyCurrentData: boolean): Promise<ActionResult<string>> {
   try {
-    if (process.env.SOLAR_DEMO === '1') throw new Error('Exit the demo before changing database location.');
     const trimmedDir = newDirPath.trim();
     if (!/^[A-Za-z]:[\\/]/.test(trimmedDir) || /["\x00-\x1f]/.test(trimmedDir)) throw new Error('Choose a local drive folder.');
     if (!trimmedDir) {

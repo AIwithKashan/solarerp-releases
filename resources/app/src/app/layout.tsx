@@ -1,4 +1,3 @@
-import DemoStatus from '@/components/DemoStatus';
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import Script from 'next/script';
@@ -86,7 +85,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className={inter.variable} suppressHydrationWarning>
         <LicenseGuard>{children}</LicenseGuard>
         <MobileShell />
-        <DemoStatus />
       </body>
     </html>
   );

@@ -12,7 +12,7 @@ try {
  $files=Get-ChildItem -LiteralPath $stage -File -Recurse -Force
  foreach($file in $files){
   $rel=$file.FullName.Substring($stage.Length+1)
-  if($rel -notmatch '^resources\\app\\(\.next\\.+|demo\\January-2026\.sqlite|server\\(index\.js|src\\(controllers|middleware)\\auth\.js)|desktop\.js|release\.cjs|install\.ps1|preload\.cjs|public-key\.json|version\.json)$'){throw "Unexpected file $rel"}
+  if($rel -notmatch '^resources\\app\\(\.next\\.+|server\\(index\.js|src\\(controllers|middleware)\\auth\.js)|desktop\.js|release\.cjs|install\.ps1|preload\.cjs|public-key\.json|version\.json)$'){throw "Unexpected file $rel"}
   $dest=Join-Path $root $rel
   $old=$null
   if(Test-Path -LiteralPath $dest){
@@ -35,5 +35,4 @@ try {
  [void][System.Windows.Forms.MessageBox]::Show($message,'SolarERP update failed')
  exit 1
 }
-if($env:ERP_MODE -eq 'demo'){Start-Process -FilePath $env:ERP_EXE -ArgumentList '--solar-demo' -WorkingDirectory $root -WindowStyle Hidden}
-else{Start-Process -FilePath $env:ERP_EXE -WorkingDirectory $root -WindowStyle Hidden}
+Start-Process -FilePath $env:ERP_EXE -WorkingDirectory $root -WindowStyle Hidden

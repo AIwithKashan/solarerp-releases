@@ -22,7 +22,12 @@ import { getBackupConfig, getGoogleAuthUrl, disconnectGoogleDrive, backupToCloud
 import { type UpdateInfo } from '@/app/settings/update-actions';
 import type { BusinessSettings } from '@/types/database';
 
-const CURRENT_APP_VERSION = '2.2.0';
+declare global {
+  interface Window {
+    solarERP?: {check(): Promise<UpdateInfo>; install():Promise<void>;};
+  }
+}
+const CURRENT_APP_VERSION = '2.2.1';
 
 const PAKISTAN_AREAS = [
   'Serai Naurang', 'Bannu', 'Lakki Marwat', 'Karak', 'Kohat',
@@ -948,9 +953,7 @@ export default function SettingsModule({ initialSettings }: { initialSettings: B
                     </div>
                   </div>
 
-                  <button type="button" className="btn btn-secondary" onClick={() => window.solarERP ? window.solarERP.switchMode().catch(e=>addToast(String(e),'error')) : addToast('Open the desktop app to switch databases.','error')}>
-                    Switch between January 2026 demo and working database
-                  </button>
+
                   {/* Software Update Card */}
                   <div style={{ padding: '20px', borderRadius: '12px', border: '1px solid var(--c-border)', background: 'var(--c-bg-card)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

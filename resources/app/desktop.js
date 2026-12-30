@@ -4,8 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const http = require('http');
 
-const demo = process.argv.includes('--solar-demo');
-const host = !demo && process.env.SOLARERP_ALLOW_LAN === '1' ? '0.0.0.0' : '127.0.0.1';
+const host = process.env.SOLARERP_ALLOW_LAN === '1' ? '0.0.0.0' : '127.0.0.1';
 let nextProcess = null;
 let expressProcess = null;
 let mainWindow = null;
@@ -56,7 +55,7 @@ function autoDetectDatabaseDirectory() {
 
 // Main initialization function
 function initializeDatabaseAndStart(dbDirectory) {
-  let dbDir = demo ? path.join(app.getPath('userData'),'Demo-2.2.0') : dbDirectory;
+  let dbDir = dbDirectory;
 
   // Fallback if no path is configured in Registry
   if (!dbDir) {
@@ -71,15 +70,14 @@ function initializeDatabaseAndStart(dbDirectory) {
       fs.mkdirSync(dbDir, { recursive: true });
     } catch (err) {
       console.error(`[Database]: Failed to create directory ${dbDir}:`, err);
-      if (demo) throw err;
       // Absolute fallback to userData path if creation fails
       dbDir = path.join(app.getPath('userData'), 'database');
       fs.mkdirSync(dbDir, { recursive: true });
     }
   }
 
-  const dbPath = path.join(dbDir, demo ? 'practice.sqlite' : 'dev.db');
-  const defaultDbPath = demo ? path.join(__dirname,'demo','January-2026.sqlite') : path.join(__dirname, 'server', 'prisma', 'dev.db');
+  const dbPath = path.join(dbDir, 'dev.db');
+  const defaultDbPath = path.join(__dirname, 'server', 'prisma', 'dev.db');
 
   // Copy template database if no file is present
   if (!fs.existsSync(dbPath)) {
@@ -88,11 +86,9 @@ function initializeDatabaseAndStart(dbDirectory) {
         fs.copyFileSync(defaultDbPath, dbPath, fs.constants.COPYFILE_EXCL);
         console.log(`[Database]: Database seeded to ${dbPath}`);
       } else {
-        if (demo) throw Error("Demo template missing");
         console.warn(`[Database]: Default database template not found at ${defaultDbPath}`);
       }
     } catch (err) {
-      if (demo) throw err;
       console.error('[Database]: Failed to copy database template:', err);
     }
   } else {
@@ -102,7 +98,6 @@ function initializeDatabaseAndStart(dbDirectory) {
   // Set environments for child processes
   const sqliteUrl = 'file:' + dbPath.split(path.sep).join('/');
   process.env.DATABASE_URL = sqliteUrl;
-  process.env.SOLAR_DEMO = demo ? '1' : '0';
   process.env.JWT_SECRET = require('node:crypto').randomBytes(48).toString('hex');
   process.env.GOOGLE_CLIENT_ID = '';
   process.env.GOOGLE_CLIENT_SECRET = '';
@@ -243,13 +238,12 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname,'preload.cjs'),
       sandbox: true,
-      ...(demo ? {partition:'persist:solar-demo',additionalArguments:['--solar-demo']} : {}),
       nodeIntegration: false,
       contextIsolation: true
     }
   });
 
-  require('./release.cjs').register(mainWindow,demo);
+  require('./release.cjs').register(mainWindow);
   mainWindow.webContents.on('will-navigate',(event,url)=>{
     if(new URL(url).origin!=='http://localhost:3000') event.preventDefault();
   });
@@ -268,7 +262,6 @@ function createWindow() {
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('ready', async () => {
-  // Refuse to attach a demo window to another instance's working database.
   for (const port of [3000,4000]) {
     const free=await new Promise(resolve=>{
       const probe=require('node:net').createServer();
