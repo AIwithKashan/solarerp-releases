@@ -20,9 +20,9 @@ export const metadata: Metadata = {
 export default async function AccountStatementPage({
   searchParams
 }: {
-  searchParams?: Promise<{ accountId?: string; from?: string; to?: string }> | { accountId?: string; from?: string; to?: string };
+  searchParams: Promise<{ accountId?: string; from?: string; to?: string }>;
 }) {
-  const params = await Promise.resolve(searchParams || {});
+  const params = await searchParams;
   const defaultAccountId = params.accountId || '';
   const fromParam = params.from || getFirstDayOfMonth();
   const toParam = params.to || getToday();

@@ -9,7 +9,7 @@ const requireAuth = async (req, res, next) => {
 
   const token = authHeader.split(' ')[1];
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'super_secret_jwt_key_solar_erp_2026');
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
     
     // Fetch fresh user data to ensure they aren't banned/deleted
     const user = await prisma.user.findUnique({ where: { id: decoded.userId } });

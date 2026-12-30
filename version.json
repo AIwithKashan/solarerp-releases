@@ -1,11 +1,15 @@
 {
-    "version": "2.1.5",
-    "releaseDate": "2026-10-01",
-    "downloadUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.0.6/SolarERP-Setup-v2.exe",
-    "changelog": [
-        "Account Creation Fix: Fixed 'Unknown argument monthly_salary' error when creating or updating Customer, Supplier, and other accounts.",
-        "Universal Compatibility: Decoupled optional staff salary fields from Prisma engine schema validation for seamless cross-version operation.",
-        "Auto Salary Synchronization: Safe SQL background sync ensures staff salaries persist properly without schema validation conflicts."
-    ],
-    "patchUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.1.5/SolarERP-Patch.zip"
+  "version": "2.2.0",
+  "releaseDate": "2026-12-30",
+  "downloadUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.2.0/SolarERP-Patch.zip",
+  "patchUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.2.0/SolarERP-Patch.zip",
+  "changelog": [
+    "Balance Sheet and Profit & Loss use the shared ledger.",
+    "Updated stock costs, discounts, allocations, payments and account statements.",
+    "Optional isolated January 2026 demo with 128 synthetic sales.",
+    "Desktop checks for signed updates on startup and every six hours.",
+    "Local-only networking by default. Configure your own Google Drive credentials."
+  ],
+  "sha256": "ea4545e98d375b5f29405ea7022fb78cc2f964dd8654b98488f98a54307f9340",
+  "signature": "v8i57IunT+nUQyYZlbzrrQXiXZzYDyvbNptGXyjuJITKpkWdNG7IkLbdFwcJPxH+69rbNHhLstLS12ihMZaJ4N/w9I1xDMsSyYolGFZbk6f5IBzQv8TxQ4VjyUXqAle/yS35GeXqcguhATUw5hd84ayy0FsZ0NPUfqow9CxcM/dElBTuJtD6Ud6u6dMIlkRTcHhbFrX23zuvQ9HRc2zCyMXn6rnzxQ3/eXUtOy4XbP1y9jRnhi+zKKyp+CdIYUnT+K2I1eUN7BjqVWFUzngrX0RZtUZb2LFG1WKAucem3UbDW3CEIlWtUa02SlBY/kP85FXCCyKZgQmdgkRlTxYVzMJsLi8RM6+vYoz6j3iPqMj2itpDIFoTH7Rl05VJBfBu2tO5EWh0DvLOiKPh60AUyL/hsOzsFZn5jn6HXcMrxssiMlxc3beliwKlr0UYnM6mV4/1YG4+o2gFomwNqBHD6l1fKPbOgHyYJw+w/tVjhXyf6GHJLF97LynUcUp3FreT"
 }

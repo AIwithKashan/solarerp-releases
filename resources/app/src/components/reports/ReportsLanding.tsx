@@ -17,6 +17,14 @@ import {
 
 const REPORTS = [
   {
+    id: 'balance-sheet',
+    title: 'Balance Sheet',
+    description: 'Assets, liabilities and equity as of a selected date, with supporting balances and reconciliation checks.',
+    icon: Scale,
+    href: '/reports/balance-sheet',
+    color: '#047857',
+  },
+  {
     id: 'daily-book',
     title: 'Daily Book',
     description: 'Unified ledger showing opening balance, all daily transactions, and closing balance.',

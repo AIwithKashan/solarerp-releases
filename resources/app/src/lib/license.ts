@@ -2,7 +2,7 @@ import os from 'os';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 
 const SECRET_SALT = 'AIwithKashan_SolarERP_Secret_2026';
 export const TRIAL_DURATION_MS = 2 * 24 * 60 * 60 * 1000; // 2 Days Default Trial
@@ -29,7 +29,7 @@ function getLicenseFilePath(): string {
 function getRegistryVal(valName: string): string | null {
   if (process.platform !== 'win32') return null;
   try {
-    const stdout = execSync(`reg query "HKCU\\Software\\SolarERP" /v ${valName}`, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'ignore'] });
+    const stdout = execFileSync('reg.exe', ['query','HKCU\\Software\\SolarERP','/v',valName], { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'ignore'] });
     const match = stdout.match(new RegExp(`${valName}\\s+REG_SZ\\s+(.*)`));
     if (match && match[1]) return match[1].trim();
   } catch (e) {}
@@ -39,7 +39,7 @@ function getRegistryVal(valName: string): string | null {
 function setRegistryVal(valName: string, value: string) {
   if (process.platform !== 'win32') return;
   try {
-    execSync(`reg add "HKCU\\Software\\SolarERP" /v ${valName} /t REG_SZ /d "${value}" /f`, { stdio: 'ignore' });
+    execFileSync('reg.exe', ['add','HKCU\\Software\\SolarERP','/v',valName,'/t','REG_SZ','/d',String(value),'/f'], { stdio: 'ignore' });
   } catch (e) {}
 }
 

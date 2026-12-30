@@ -37,7 +37,7 @@ const login = async (req, res) => {
 
     const token = jwt.sign(
       { userId: user.id, role: user.role },
-      process.env.JWT_SECRET || 'super_secret_jwt_key_solar_erp_2026',
+      process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
 

@@ -1,0 +1,32 @@
+.sheet { max-width:1140px; margin:0 auto; color:var(--c-text); font-variant-numeric:tabular-nums; }
+.tools,.tools form,.tools a,.tools label,.line,.total,.grand,.detail,.block summary { display:flex; align-items:center; gap:12px; }
+.tools { flex-wrap:wrap; margin-bottom:24px; }
+.tools form { margin-left:auto; flex-wrap:wrap; }
+.tools input { padding:9px; color:inherit; background:var(--c-bg-input); border:1px solid var(--c-border); border-radius:8px; }
+.tools a { color:var(--c-primary-dark); text-decoration:none; font-weight:600; }
+.sheet header p,.note { color:var(--c-text-muted); font-size:.88rem; line-height:1.6; }
+.sheet h1 { font-size:1.8rem; margin:5px 0; }
+.good,.check,.block,.grand { border-radius:12px; padding:16px; margin:16px 0; }
+.good { background:#d1fae5; color:#065f46; }
+.check { background:#fff3d7; color:#85440d; }
+.check ul { padding:8px 0 0 19px; font-size:.9rem; }
+.grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+.block { margin:0 0 16px; border:1px solid var(--c-border); background:var(--c-bg-card); }
+.block h2 { font-size:1.1rem; margin-bottom:10px; }
+.line,.total,.grand,.detail,.block summary { justify-content:space-between; flex-wrap:wrap; overflow-wrap:anywhere; }
+.block summary,.detail,.total { border-top:1px solid var(--c-border); padding:12px 0; font-size:.9rem; }
+.block summary { cursor:pointer; }
+.block summary span:before { content:'+ '; color:var(--c-primary); }
+.block details[open] summary span:before { content:'− '; }
+.detail { font-size:.82rem; color:var(--c-text-muted); padding:9px 0 9px 14px; }
+.total { font-weight:700; padding-bottom:0; }
+.grand { background:#064e3b; color:white; font-weight:700; }
+@media(max-width:850px){ .grid { grid-template-columns:1fr; gap:0; } .tools form { margin-left:0; } }
+@media print {
+  .tools,.note { display:none; }
+  .sheet,.grand,.block,.sheet header p,.detail { color:black; background:white; }
+  .grid { display:block; }
+  .detail,.total,.block summary { break-inside:avoid; padding:4px; }
+  .block summary span:before { display:none; }
+  .sheet h2,.block summary { break-after:avoid; }
+}

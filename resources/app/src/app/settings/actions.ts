@@ -98,29 +98,15 @@ export async function uploadLogo(formData: FormData): Promise<ActionResult<strin
       throw new Error('Image size must be smaller than 2MB.');
     }
 
-    const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml', 'image/webp'];
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
     if (!allowedTypes.includes(file.type)) {
-      throw new Error('Only PNG, JPG, JPEG, SVG, and WEBP formats are allowed.');
+      throw new Error('Only PNG, JPG, JPEG and WEBP formats are allowed.');
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const mimeType = file.type || 'image/png';
     const base64 = buffer.toString('base64');
     const dataUrl = `data:${mimeType};base64,${base64}`;
-
-    // Also persist file to disk as fallback
-    try {
-      const ext = file.name.split('.').pop() || 'png';
-      const filename = `logo-${Date.now()}.${ext}`;
-      const uploadDir = path.join(process.cwd(), 'public', 'uploads');
-      if (!fs.existsSync(uploadDir)) {
-        fs.mkdirSync(uploadDir, { recursive: true });
-      }
-      fs.writeFileSync(path.join(uploadDir, filename), buffer);
-    } catch (e) {
-      // Non-fatal disk write error
-      console.warn('[uploadLogo] Disk file write skipped:', e);
-    }
 
     await prisma.businessSettings.update({
       where: { id: settingsId },
@@ -183,7 +169,9 @@ export async function getDatabasePathInfo(): Promise<ActionResult<DatabaseLocati
 
 export async function switchDatabasePath(newDirPath: string, copyCurrentData: boolean): Promise<ActionResult<string>> {
   try {
+    if (process.env.SOLAR_DEMO === '1') throw new Error('Exit the demo before changing database location.');
     const trimmedDir = newDirPath.trim();
+    if (!/^[A-Za-z]:[\\/]/.test(trimmedDir) || /["\x00-\x1f]/.test(trimmedDir)) throw new Error('Choose a local drive folder.');
     if (!trimmedDir) {
       return { success: false, error: 'Target directory path cannot be empty.' };
     }
@@ -198,7 +186,7 @@ export async function switchDatabasePath(newDirPath: string, copyCurrentData: bo
 
     if (copyCurrentData && currentDbPath && fs.existsSync(currentDbPath)) {
       const targetDb = path.join(trimmedDir, 'dev.db');
-      fs.copyFileSync(currentDbPath, targetDb);
+      fs.copyFileSync(currentDbPath, targetDb, fs.constants.COPYFILE_EXCL);
 
       const oldLicense = path.join(currentDir, 'license_config.json');
       const targetLicense = path.join(trimmedDir, 'license_config.json');
@@ -215,12 +203,10 @@ export async function switchDatabasePath(newDirPath: string, copyCurrentData: bo
 
     // Update Windows Registry if on Windows
     if (process.platform === 'win32') {
-      try {
-        const { execSync } = require('child_process');
-        execSync(`reg add "HKCU\\Software\\SolarERP" /v DatabasePath /t REG_SZ /d "${trimmedDir}" /f`, { stdio: 'ignore' });
-      } catch (e) {
-        console.warn('[Registry update error]:', e);
-      }
+      const { execFileSync } = require('child_process');
+      execFileSync(path.join(process.env.SystemRoot || 'C:\\Windows','System32','reg.exe'),
+        ['add','HKCU\\Software\\SolarERP','/v','DatabasePath','/t','REG_SZ','/d',trimmedDir,'/f'],{windowsHide:true});
+
     }
 
     revalidatePath('/settings');

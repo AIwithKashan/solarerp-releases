@@ -113,7 +113,7 @@ export default function DailyCashModule({ defaultDate }: { defaultDate: string }
   };
 
   const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('en-PK', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(val || 0);
+    return new Intl.NumberFormat('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val || 0);
   };
 
   // Calculations
@@ -135,7 +135,7 @@ export default function DailyCashModule({ defaultDate }: { defaultDate: string }
   const totalExpenses = data?.expenses.reduce((sum, e) => sum + e.amount, 0) || 0;
   const closingBalance = grandTotal - totalPayments - totalExpenses;
   
-  const isBalanced = totalCashInHand === closingBalance;
+  const isBalanced = Math.round(totalCashInHand * 100) === Math.round(closingBalance * 100);
 
   const renderTable = (title: string, rows: Transaction[], isDeduction: boolean = false) => (
     <div className="dc-section">

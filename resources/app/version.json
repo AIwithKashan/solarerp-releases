@@ -1,11 +1,1 @@
-{
-    "version": "2.1.5",
-    "releaseDate": "2026-10-01",
-    "downloadUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.0.6/SolarERP-Setup-v2.exe",
-    "changelog": [
-        "Account Creation Fix: Fixed 'Unknown argument monthly_salary' error when creating or updating Customer, Supplier, and other accounts.",
-        "Universal Compatibility: Decoupled optional staff salary fields from Prisma engine schema validation for seamless cross-version operation.",
-        "Auto Salary Synchronization: Safe SQL background sync ensures staff salaries persist properly without schema validation conflicts."
-    ],
-    "patchUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.1.5/SolarERP-Patch.zip"
-}
+{"version": "2.2.0"}

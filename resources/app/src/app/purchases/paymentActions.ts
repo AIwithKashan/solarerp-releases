@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { cents } from '@/lib/balanceSheet';
 import { prisma } from '@/lib/db';
 import { getAccountLiveBalance } from '@/lib/accountingUtils';
 import type { PaymentVoucherInsert, PaymentVoucher, PaymentAllocation, ActionResult } from '@/types/database';
@@ -26,6 +27,16 @@ export async function createPaymentVoucher(payload: PaymentVoucherInsert): Promi
     const date = payload.date || new Date().toISOString().split('T')[0];
 
     const result = await prisma.$transaction(async (tx) => {
+      // Read the pre-payment ledger inside this transaction.
+      const account = await tx.account.findUnique({ where: { id: payload.paidFromAccountId } });
+      if (!account) throw new Error('Unknown payment account');
+      {
+        const available = await getAccountLiveBalance(payload.paidFromAccountId, undefined, date, tx);
+        if (available < payload.amount) {
+          throw new Error(`Insufficient Balance in ${account.account_title}! Available balance is PKR ${available.toLocaleString('en-PK', { minimumFractionDigits: 2 })}, but payment amount is PKR ${payload.amount.toLocaleString('en-PK', { minimumFractionDigits: 2 })}.`);
+        }
+      }
+
       // 1. Create the Voucher
       const voucher = await tx.paymentVoucher.create({
         data: {
@@ -52,23 +63,24 @@ export async function createPaymentVoucher(payload: PaymentVoucherInsert): Promi
       // 2. Update Purchase records
       let totalAllocated = 0;
       for (const alloc of payload.allocations) {
-        if (alloc.allocatedAmount <= 0) continue;
+        if (cents(alloc.allocatedAmount) <= 0) throw new Error('Allocation must be positive');
         totalAllocated += alloc.allocatedAmount;
         
         const purchase = await tx.purchase.findUnique({ where: { id: alloc.purchaseId } });
         if (!purchase) throw new Error(`Purchase ${alloc.purchaseId} not found`);
         
-        const newPaidAmount = purchase.paidAmount + alloc.allocatedAmount;
+        if(purchase.supplier_id!==payload.supplierId) throw new Error('Invoice supplier mismatch');
+        const newPaidAmount = (cents(purchase.paidAmount) + cents(alloc.allocatedAmount))/100;
         const newRemainingAmount = purchase.amount - newPaidAmount;
         
-        if (newRemainingAmount < -0.01) {
+        if (cents(newRemainingAmount) < 0) {
           throw new Error(`Allocation of ${alloc.allocatedAmount} exceeds remaining balance for Invoice ${purchase.invoice_no}`);
         }
         
         let newStatus = 'partial';
-        if (newRemainingAmount <= 0.01) {
+        if (cents(newRemainingAmount) <= 0) {
           newStatus = 'paid';
-        } else if (newPaidAmount <= 0.01) {
+        } else if (cents(newPaidAmount) <= 0) {
           newStatus = 'unpaid';
         }
 
@@ -83,30 +95,8 @@ export async function createPaymentVoucher(payload: PaymentVoucherInsert): Promi
       }
 
       // Check allocation matches total amount exactly
-      if (Math.abs(totalAllocated - payload.amount) > 0.01) {
+      if (cents(totalAllocated) !== cents(payload.amount)) {
          throw new Error(`Total allocated amount (${totalAllocated}) does not match voucher amount (${payload.amount})`);
-      }
-
-      // 3. Check and update Cash/Bank Account balance
-      const account = await tx.account.findUnique({ where: { id: payload.paidFromAccountId } });
-      if (account) {
-        const available = await getAccountLiveBalance(payload.paidFromAccountId);
-        if (available < payload.amount) {
-          throw new Error(`Insufficient Balance in ${account.account_title}! Available balance is PKR ${available.toLocaleString('en-PK', { minimumFractionDigits: 2 })}, but payment amount is PKR ${payload.amount.toLocaleString('en-PK', { minimumFractionDigits: 2 })}.`);
-        }
-      }
-
-      // 4. Update Supplier balance (Suppliers usually have a credit balance for payables, 
-      // but in this system it might be positive or negative depending on chart of accounts logic.
-      // Usually, a payment to a supplier DECREASES our liability (decreases their balance if balance = how much we owe them))
-      const supplier = await tx.account.findUnique({ where: { id: payload.supplierId } });
-      if (supplier) {
-        // Assuming supplier balance represents how much we owe them:
-        // Payment decreases the balance.
-        await tx.account.update({
-          where: { id: supplier.id },
-          data: { balance: (supplier.balance || 0) - payload.amount }
-        });
       }
 
       return voucher;
@@ -138,9 +128,9 @@ export async function deletePaymentVoucher(id: string): Promise<ActionResult<voi
           const newRemainingAmount = purchase.amount - newPaidAmount;
           
           let newStatus = 'partial';
-          if (newRemainingAmount <= 0.01) {
+          if (cents(newRemainingAmount) <= 0) {
             newStatus = 'paid';
-          } else if (newPaidAmount <= 0.01) {
+          } else if (cents(newPaidAmount) <= 0) {
             newStatus = 'unpaid';
           }
 
@@ -153,24 +143,6 @@ export async function deletePaymentVoucher(id: string): Promise<ActionResult<voi
             }
           });
         }
-      }
-
-      // 2. Reverse Bank/Cash balance
-      const account = await tx.account.findUnique({ where: { id: voucher.paidFromAccountId } });
-      if (account) {
-        await tx.account.update({
-          where: { id: account.id },
-          data: { balance: (account.balance || 0) + voucher.amount }
-        });
-      }
-
-      // 3. Reverse Supplier balance
-      const supplier = await tx.account.findUnique({ where: { id: voucher.supplierId } });
-      if (supplier) {
-        await tx.account.update({
-          where: { id: supplier.id },
-          data: { balance: (supplier.balance || 0) + voucher.amount }
-        });
       }
 
       // 4. Delete the voucher (allocations deleted via cascade)

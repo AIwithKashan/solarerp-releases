@@ -1,5 +1,8 @@
 'use server';
 
+import {ledgerAccounts} from '@/lib/accountingUtils';
+import {lineAmount} from '@/lib/pricing';
+import {cents} from '@/lib/balanceSheet';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { reconcileSupplierPurchases } from '@/app/purchases/actions';
@@ -19,56 +22,9 @@ function extractMessage(err: unknown, fallback: string): string {
 
 export async function getCustomers(): Promise<ActionResult<Account[]>> {
   try {
-    const data = await prisma.account.findMany({
-      where: {
-        account_type: { in: ['Customers', 'Customer', 'Suppliers', 'Supplier', 'Staff', 'Employee'] }
-      },
-      orderBy: { account_title: 'asc' }
-    });
-
-    const unpaidSales = await prisma.sale.groupBy({
-      by: ['customer_id'],
-      where: { remaining_balance: { gt: 0 }, customer_id: { not: null } },
-      _sum: { remaining_balance: true }
-    });
-
-    const unpaidPurchases = await prisma.purchase.groupBy({
-      by: ['supplier_id'],
-      where: { remainingAmount: { gt: 0 }, supplier_id: { not: null } },
-      _sum: { remainingAmount: true }
-    });
-
-    const duesMap: Record<string, number> = {};
-    for (const u of unpaidSales) {
-      if (u.customer_id) duesMap[u.customer_id] = u._sum.remaining_balance || 0;
-    }
-
-    const payablesMap: Record<string, number> = {};
-    for (const p of unpaidPurchases) {
-      if (p.supplier_id) payablesMap[p.supplier_id] = p._sum.remainingAmount || 0;
-    }
-
-    const enriched = data.map(cust => {
-      const opening = cust.balance || 0;
-      const salesDue = duesMap[cust.id] || 0;
-      const purchasePayable = payablesMap[cust.id] || 0;
-
-      let totalDue = opening + salesDue;
-      if (cust.account_type === 'Suppliers' || cust.account_type === 'Supplier') {
-        // Net balance: positive = receivable from supplier, negative = payable to supplier
-        totalDue = (opening + salesDue) - purchasePayable;
-      }
-
-      return {
-        ...cust,
-        balance: totalDue,
-        total_due: totalDue,
-        sales_due: salesDue,
-        purchases_payable: purchasePayable
-      };
-    });
-
-    return { success: true, data: enriched as any };
+    const data=(await ledgerAccounts()).filter(a=>['Customers','Customer','Suppliers','Supplier','Staff','Employee'].includes(a.account_type));
+    for(const a of data) a.total_due=a.balance;
+    return {success:true,data:data as any};
   } catch (err) {
     return { success: false, error: extractMessage(err, 'Failed to fetch party accounts') };
   }
@@ -177,53 +133,7 @@ export async function getPurchaseBiltis(): Promise<ActionResult<string[]>> {
 
 export async function getSales(): Promise<ActionResult<Sale[]>> {
   try {
-    // Dynamic self-healing recalculation for all sales
-    const allSales = await prisma.sale.findMany({
-      include: {
-        sale_items: true,
-        sale_payments: true,
-        voucher_allocations: true,
-        sale_other_credits: true
-      }
-    });
-
-    for (const s of allSales) {
-      const itemsSubtotal = (s.sale_items || []).reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
-      const creditsTotal = (s.sale_other_credits || []).reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
-      const discAmt = Number(s.discount_amount) || 0;
-      const calculatedNet = Math.max(0, itemsSubtotal + creditsTotal - discAmt);
-      const paymentsSum = (s.sale_payments || []).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
-      const vouchersSum = (s.voucher_allocations || []).reduce((sum: number, v: any) => sum + (Number(v.allocatedAmount) || 0), 0);
-      const trueReceived = paymentsSum + vouchersSum;
-      const trueRemaining = Math.max(0, calculatedNet - trueReceived);
-      const trueStatus = trueRemaining <= 0.01 ? 'paid' : (trueReceived > 0 ? 'partial' : 'unpaid');
-
-      if (
-        Math.abs(s.subtotal - itemsSubtotal) > 0.01 ||
-        Math.abs(s.net_total - calculatedNet) > 0.01 ||
-        Math.abs(s.total_received - trueReceived) > 0.01 ||
-        Math.abs(s.remaining_balance - trueRemaining) > 0.01 ||
-        s.status !== trueStatus
-      ) {
-        s.subtotal = itemsSubtotal;
-        s.net_total = calculatedNet;
-        s.total_received = trueReceived;
-        s.remaining_balance = trueRemaining;
-        s.status = trueStatus;
-
-        await prisma.sale.update({
-          where: { id: s.id },
-          data: {
-            subtotal: itemsSubtotal,
-            net_total: calculatedNet,
-            total_received: trueReceived,
-            remaining_balance: trueRemaining,
-            status: trueStatus
-          }
-        });
-      }
-    }
-
+    // Listing sales must never rewrite posted invoices or their historical totals.
     const data = await prisma.sale.findMany({
       orderBy: { created_at: 'desc' }
     });
@@ -270,15 +180,23 @@ export async function createSale(
       throw new Error('A sale must have at least one item or credit.');
     }
 
-    const subtotal = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    const creditsTotal = otherCredits.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
-    const grossSubtotal = subtotal + creditsTotal;
-    const discountAmount = Number(header.discount_amount) || 0;
-    const discountPercent = Number(header.discount_percent) || (grossSubtotal > 0 ? (discountAmount / grossSubtotal) * 100 : 0);
-    const netTotal = Math.max(0, subtotal - discountAmount + creditsTotal);
-    const received = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    items=items.map(item=>{
+      const unit=item.accounting_unit || 'Nos';
+      if(!(item.quantity>0) || !(item.rate>=0)) throw new Error('Invalid quantity or rate');
+      if(['watt','kw'].includes(unit.toLowerCase()) && !(Number(item.power_watt)>0))
+        throw new Error('Wattage required for this pricing unit');
+      return {...item,amount:lineAmount(unit,item.quantity,item.rate,item.power_watt)};
+    });
+    const subtotal = items.reduce((v,i)=>v+cents(i.amount),0)/100;
+    const creditsTotal = otherCredits.reduce((v,c)=>v+cents(c.amount),0)/100;
+    const grossSubtotal = (cents(subtotal)+cents(creditsTotal))/100;
+    const discountAmount = cents(Number(header.discount_amount)||0)/100;
+    if(discountAmount<0 || discountAmount>grossSubtotal) throw new Error('Discount exceeds invoice amount');
+    const discountPercent = grossSubtotal ? discountAmount*100/grossSubtotal : 0;
+    const netTotal = (cents(grossSubtotal)-cents(discountAmount))/100;
+    const received = payments.reduce((sum, p) => sum + cents(p.amount), 0)/100;
     const remaining = netTotal - received;
-    const status = remaining <= 0.01 ? 'paid' : (received > 0 ? 'partial' : 'unpaid');
+    const status = cents(remaining) <= 0 ? 'paid' : (received > 0 ? 'partial' : 'unpaid');
 
     const count = await prisma.sale.count();
     const invoice_no = header.invoice_no || `SL-${1000 + count + 1}`;
@@ -356,21 +274,29 @@ export async function updateSale(
       throw new Error('A sale must have at least one item or credit.');
     }
 
-    const subtotal = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-    const creditsTotal = otherCredits.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
-    const grossSubtotal = subtotal + creditsTotal;
-    const discountAmount = Number(header.discount_amount) || 0;
-    const discountPercent = Number(header.discount_percent) || (grossSubtotal > 0 ? (discountAmount / grossSubtotal) * 100 : 0);
-    const netTotal = Math.max(0, subtotal - discountAmount + creditsTotal);
+    items=items.map(item=>{
+      const unit=item.accounting_unit || 'Nos';
+      if(!(item.quantity>0) || !(item.rate>=0)) throw new Error('Invalid quantity or rate');
+      if(['watt','kw'].includes(unit.toLowerCase()) && !(Number(item.power_watt)>0))
+        throw new Error('Wattage required for this pricing unit');
+      return {...item,amount:lineAmount(unit,item.quantity,item.rate,item.power_watt)};
+    });
+    const subtotal = items.reduce((v,i)=>v+cents(i.amount),0)/100;
+    const creditsTotal = otherCredits.reduce((v,c)=>v+cents(c.amount),0)/100;
+    const grossSubtotal = (cents(subtotal)+cents(creditsTotal))/100;
+    const discountAmount = cents(Number(header.discount_amount)||0)/100;
+    if(discountAmount<0 || discountAmount>grossSubtotal) throw new Error('Discount exceeds invoice amount');
+    const discountPercent = grossSubtotal ? discountAmount*100/grossSubtotal : 0;
+    const netTotal = (cents(grossSubtotal)-cents(discountAmount))/100;
     
     // Fetch any voucher allocations attached to this sale
     const voucherAllocs = await prisma.voucherSaleAllocation.findMany({ where: { sale_id: id } });
     const voucherReceived = voucherAllocs.reduce((sum, a) => sum + (Number(a.allocatedAmount) || 0), 0);
 
-    const directReceived = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+    const directReceived = payments.reduce((sum, p) => sum + cents(p.amount), 0)/100;
     const totalReceived = directReceived + voucherReceived;
     const remaining = netTotal - totalReceived;
-    const status = remaining <= 0.01 ? 'paid' : (totalReceived > 0 ? 'partial' : 'unpaid');
+    const status = cents(remaining) <= 0 ? 'paid' : (totalReceived > 0 ? 'partial' : 'unpaid');
 
     // Use transaction to completely replace child records
     const [updatedSale] = await prisma.$transaction([

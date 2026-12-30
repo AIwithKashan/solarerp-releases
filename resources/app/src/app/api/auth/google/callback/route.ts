@@ -37,6 +37,10 @@ export async function GET(request: Request) {
     }
 
     const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    if (!config.state || config.state !== searchParams.get('state') || !(config.expires > Date.now())) throw new Error('Expired sign-in.');
+    delete config.state;
+    delete config.expires;
+    fs.writeFileSync(configPath, JSON.stringify(config),'utf8');
     const clientId = config.clientId;
     const clientSecret = config.clientSecret;
 
@@ -124,7 +128,7 @@ export async function GET(request: Request) {
           <div class="card">
             <h1>Connection Failed</h1>
             <p>We could not link Google Drive to the application.</p>
-            <div class="error-box">${err instanceof Error ? err.message : 'Unknown error'}</div>
+            <div class="error-box">Please start a new sign-in from Settings.</div>
           </div>
         </body>
       </html>

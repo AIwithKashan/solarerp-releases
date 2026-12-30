@@ -19,10 +19,10 @@ import {
 
 import { updateSettings, uploadLogo, getDatabasePathInfo, switchDatabasePath, type DatabaseLocationInfo } from '@/app/settings/actions';
 import { getBackupConfig, getGoogleAuthUrl, disconnectGoogleDrive, backupToCloud, restoreFromCloud } from '@/app/settings/backup-actions';
-import { checkForAppUpdates, downloadAndRunUpdate, type UpdateInfo } from '@/app/settings/update-actions';
+import { type UpdateInfo } from '@/app/settings/update-actions';
 import type { BusinessSettings } from '@/types/database';
 
-const CURRENT_APP_VERSION = '2.1.2';
+const CURRENT_APP_VERSION = '2.2.0';
 
 const PAKISTAN_AREAS = [
   'Serai Naurang', 'Bannu', 'Lakki Marwat', 'Karak', 'Kohat',
@@ -390,84 +390,21 @@ export default function SettingsModule({ initialSettings }: { initialSettings: B
     }
   };
 
+  const [downloadProgress] = useState<{ percent: number; loadedMB: string; totalMB: string; status: string } | null>(null);
   const handleCheckUpdates = async () => {
     setUpdateChecking(true);
-    const res = await checkForAppUpdates();
-    setUpdateChecking(false);
-    if (res.success && res.data) {
-      setUpdateInfo(res.data);
-      if (res.data.hasUpdate) {
-        addToast(`New Update v${res.data.latestVersion} available!`);
-      } else {
-        addToast(`You are on the latest version (v${CURRENT_APP_VERSION})`);
-      }
-    } else {
-      addToast((res as any).error || 'Unable to check for updates.', 'error');
-    }
-  };
-
-  const [downloadProgress, setDownloadProgress] = useState<{ percent: number; loadedMB: string; totalMB: string; status: string } | null>(null);
-
-  const handleApplyUpdate = async () => {
-    if (!updateInfo?.downloadUrl) {
-      addToast('No update package URL found. Please check internet connection.', 'error');
-      return;
-    }
-    if (!confirm(`Download and install SolarERP v${updateInfo.latestVersion}? The app will restart to apply the update.`)) {
-      return;
-    }
-    setUpdating(true);
-    setDownloadProgress({ percent: 0, loadedMB: '0.0', totalMB: '...', status: 'Connecting to Cloud CDN...' });
-
+    setUpdateInfo(null);
     try {
-      const response = await fetch('/api/update/download', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          downloadUrl: updateInfo.downloadUrl,
-          patchUrl: updateInfo.patchUrl
-        })
-      });
-
-      if (!response.ok || !response.body) {
-        throw new Error('Failed to initiate update download.');
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          if (line.startsWith('data: ')) {
-            const data = JSON.parse(line.slice(6));
-            if (data.error) {
-              throw new Error(data.error);
-            }
-            setDownloadProgress({
-              percent: data.percent,
-              loadedMB: data.loadedMB || '',
-              totalMB: data.totalMB || '',
-              status: data.status === 'applying' ? 'Launching update installer...' : `Downloading update (${data.loadedMB || 0} MB / ${data.totalMB || 0} MB)...`
-            });
-            if (data.done) {
-              addToast('Update downloaded! SolarERP is restarting to apply...', 'success');
-            }
-          }
-        }
-      }
-    } catch (err: any) {
-      setUpdating(false);
-      setDownloadProgress(null);
-      addToast(err.message || 'Failed to download update.', 'error');
-    }
+      if (!window.solarERP) throw new Error('Check for updates in the SolarERP desktop app.');
+      setUpdateInfo(await window.solarERP.check());
+    } catch (e) { addToast(String(e), 'error'); }
+    finally { setUpdateChecking(false); }
+  };
+  const handleApplyUpdate = async () => {
+    setUpdating(true);
+    try { await window.solarERP?.install(); }
+    catch(e) { addToast(String(e),'error'); }
+    finally { setUpdating(false); }
   };
 
   const [showAdvancedOAuth, setShowAdvancedOAuth] = useState(false);
@@ -1011,6 +948,9 @@ export default function SettingsModule({ initialSettings }: { initialSettings: B
                     </div>
                   </div>
 
+                  <button type="button" className="btn btn-secondary" onClick={() => window.solarERP ? window.solarERP.switchMode().catch(e=>addToast(String(e),'error')) : addToast('Open the desktop app to switch databases.','error')}>
+                    Switch between January 2026 demo and working database
+                  </button>
                   {/* Software Update Card */}
                   <div style={{ padding: '20px', borderRadius: '12px', border: '1px solid var(--c-border)', background: 'var(--c-bg-card)', display: 'flex', flexDirection: 'column', gap: '14px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -1069,7 +1009,7 @@ export default function SettingsModule({ initialSettings }: { initialSettings: B
                                 style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 18px', borderRadius: '8px', background: '#10b981', color: '#fff', border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: '0.85rem' }}
                               >
                                 {updating ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-                                {updating ? 'Downloading Update...' : 'Download & Apply Update (1-Click)'}
+                                {updating ? 'Downloading Update...' : 'Review and install update'}
                               </button>
 
                               {downloadProgress && (
@@ -1106,7 +1046,7 @@ export default function SettingsModule({ initialSettings }: { initialSettings: B
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--c-border)' }}>
                       <span style={{ fontSize: '0.85rem', color: 'var(--c-text-muted)' }}>Software Version</span>
-                      <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>v{CURRENT_APP_VERSION} (Production Standalone)</span>
+                      <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>v{CURRENT_APP_VERSION} (Desktop testing release)</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--c-border)' }}>
                       <span style={{ fontSize: '0.85rem', color: 'var(--c-text-muted)' }}>Created By</span>

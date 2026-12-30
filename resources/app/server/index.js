@@ -1,6 +1,6 @@
 // index.js — Express server for Auth & Admin integration
 
-try { require('dotenv').config(); } catch (e) {}
+if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET is required');
 
 
 const express = require('express');
@@ -19,41 +19,19 @@ const CORS_ORIGIN = process.env.CORS_ORIGIN || 'http://localhost:3000';
 const app = express();
 const server = http.createServer(app);
 
-// CORS for REST endpoints - support all LAN mobile clients
-app.use(cors({ origin: true, credentials: true }));
+// CORS for REST endpoints - desktop origin
+app.use(cors({ origin: CORS_ORIGIN, credentials: true }));
 app.use(express.json({ limit: '50mb' })); 
 
 // Mount Auth & Admin Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 
-// ── Start server & Seed Developer ─────────────────────────────────────────────
+// ── Start server ─────────────────────────────────────────────
 
 const startServer = async () => {
   try {
-    // Seed Developer Account (Disabled due to missing User model)
-    const devEmail = process.env.DEV_EMAIL;
-    const devPassword = process.env.DEV_PASSWORD;
-    /*
-    if (devEmail && devPassword) {
-      const existingDev = await prisma.user.findUnique({ where: { email: devEmail } });
-      if (!existingDev) {
-        const passwordHash = await bcrypt.hash(devPassword, 10);
-        await prisma.user.create({
-          data: {
-            fullName: 'Super Admin',
-            email: devEmail,
-            passwordHash,
-            role: 'developer',
-            status: 'active'
-          }
-        });
-        console.log(`[Auth] Developer account seeded: ${devEmail}`);
-      }
-    }
-    */
-
-    server.listen(PORT, '0.0.0.0', () => {
+    server.listen(PORT, process.env.HOST || '127.0.0.1', () => {
       console.log(`\n  ⚡ AIwithKashan Auth Server`);
       console.log(`  ├─ Auth API:   http://localhost:${PORT}/api/auth`);
       console.log(`  ├─ Admin API:  http://localhost:${PORT}/api/admin`);

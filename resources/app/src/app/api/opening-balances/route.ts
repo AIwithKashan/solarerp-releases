@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cents } from '@/lib/balanceSheet';
 import { prisma } from '@/lib/db';
 import { reconcileSupplierPurchases } from '@/app/purchases/actions';
 
@@ -107,8 +108,8 @@ export async function POST(request: Request) {
       });
     }
 
-    let diff = Math.abs(totalAssets - totalLiabilities);
-    if (diff > 0.01) {
+    const diff = Math.abs(jvLines.reduce((v,l)=>v+cents(l.debit)-cents(l.credit),0))/100;
+    if (diff !== 0) {
       throw new Error(`Trial Balance mismatch by ${diff}. Assets must equal Liabilities + Capital.`);
     }
 

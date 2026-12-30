@@ -5,6 +5,7 @@
 // Connects to Next.js Server Actions to perform CRUD operations in Supabase.
 // Reuses the slate/emerald glassmorphic theme.
 
+import {lineAmount} from '@/lib/pricing';
 import {
   useState, useRef, useEffect, useCallback, useTransition,
 } from 'react';
@@ -612,16 +613,7 @@ function PurchaseForm({
   const rate = parseFloat(form.rate) || 0;
   const power = parseFloat(form.power_watt) || 0;
 
-  let liveAmount = 0;
-  if (isWattBased) {
-    if (form.accounting_unit.toLowerCase() === 'kw') {
-      liveAmount = (power / 1000) * rate * qty;
-    } else {
-      liveAmount = power * rate * qty;
-    }
-  } else {
-    liveAmount = rate * qty;
-  }
+  const liveAmount = lineAmount(form.accounting_unit,qty,rate,power);
 
   const validate = (): boolean => {
     const errs: Partial<FormState> = {};

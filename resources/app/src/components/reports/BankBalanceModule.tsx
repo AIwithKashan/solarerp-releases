@@ -77,7 +77,7 @@ export default function BankBalanceModule({ defaultDate }: { defaultDate: string
   };
 
   const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('en-PK', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(val || 0);
+    return new Intl.NumberFormat('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val || 0);
   };
 
   const summary = data?.summary || {

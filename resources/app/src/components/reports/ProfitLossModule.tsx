@@ -42,6 +42,8 @@ interface ProfitLossData {
   expenses: AccMovement[];
   totalExpenses: number;
   totalSale: number;
+  cogs: number;
+  warnings: string[];
   netProfit: number;
 }
 
@@ -171,13 +173,17 @@ export default function ProfitLossModule({ defaultFrom, defaultTo }: { defaultFr
       {data && !loading && (
         <div className="pl-paper" style={{ background: '#fff', color: '#000', padding: '40px', borderRadius: '8px', boxShadow: '0 4px 20px rgba(0,0,0,0.08)' }}>
           
+          {data.warnings.length > 0 && <details open style={{color:'#92400e',padding:12,background:'#fef3c7'}}>
+            <summary>Review required · {data.warnings.length} checks</summary>
+            {data.warnings.map(w=><p key={w}>{w}</p>)}
+          </details>}
           {/* ─── HEADER ─── */}
           <div style={{ textAlign: 'center', marginBottom: '24px', paddingBottom: '16px', borderBottom: '2px solid #e2e8f0' }}>
             <h1 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a', margin: '0 0 4px 0', textTransform: 'uppercase', letterSpacing: '1px' }}>
               {data.businessName}
             </h1>
             <h2 style={{ fontSize: '1.1rem', fontWeight: 600, color: '#334155', margin: '0 0 8px 0', letterSpacing: '0.5px' }}>
-              {selectedBilti ? `Container P&L Statement (${selectedBilti})` : 'Profit & Loss Statement'}
+              {selectedBilti ? `Shipment contribution (${selectedBilti})` : 'Profit & Loss Statement'}
             </h2>
             <p style={{ fontSize: '0.85rem', color: '#64748b', margin: 0 }}>
               Period: {new Date(fromDate).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' })} – {new Date(toDate).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' })}
@@ -196,8 +202,8 @@ export default function ProfitLossModule({ defaultFrom, defaultTo }: { defaultFr
                   <th style={{ padding: '6px 8px', textAlign: 'left', color: '#475569', width: '40px' }}>#</th>
                   <th style={{ padding: '6px 8px', textAlign: 'left', color: '#475569' }}>Item Description</th>
                   <th style={{ padding: '6px 8px', textAlign: 'right', color: '#475569', width: '80px' }}>Qty Sold</th>
-                  <th style={{ padding: '6px 8px', textAlign: 'right', color: '#475569', width: '110px' }}>Purchase Rate</th>
-                  <th style={{ padding: '6px 8px', textAlign: 'right', color: '#475569', width: '110px' }}>Sell Rate</th>
+                  <th style={{ padding: '6px 8px', textAlign: 'right', color: '#475569', width: '110px' }}>Cost / unit</th>
+                  <th style={{ padding: '6px 8px', textAlign: 'right', color: '#475569', width: '110px' }}>Net / unit</th>
                   <th style={{ padding: '6px 8px', textAlign: 'right', color: '#475569', width: '130px' }}>Profit / Loss</th>
                 </tr>
               </thead>
@@ -313,19 +319,21 @@ export default function ProfitLossModule({ defaultFrom, defaultTo }: { defaultFr
           </div>
 
           {/* ─── SECTION 4: FINAL SUMMARY ─── */}
+          {selectedBilti && <p>Shipment contribution excludes general expenses, unrelated income and unassigned services. Cost uses the same moving average as inventory.</p>}
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '20px' }}>
             <div style={{ width: '380px', border: '2px solid #cbd5e1', borderRadius: '8px', overflow: 'hidden' }}>
+              <div style={{padding:'12px 16px',fontSize:13}}>Net sales · PKR {formatPKR(data.totalSale)}<br/>Cost of goods sold · PKR {formatPKR(data.cogs)}</div>
               <div style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', fontSize: '13px' }}>
                 <span style={{ fontWeight: 600, color: '#475569' }}>Gross Trading Profit:</span>
                 <span style={{ fontWeight: 700, fontFamily: 'monospace' }}>{formatPKR(data.grossTradingProfit)}</span>
               </div>
               <div style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', fontSize: '13px' }}>
                 <span style={{ fontWeight: 600, color: '#475569' }}>Total Other Income:</span>
-                <span style={{ fontWeight: 700, fontFamily: 'monospace', color: '#059669' }}>+ {formatPKR(data.totalOtherIncome)}</span>
+                <span style={{ fontWeight: 700, fontFamily: 'monospace', color: '#059669' }}>{formatPKR(data.totalOtherIncome)}</span>
               </div>
               <div style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', fontSize: '13px' }}>
                 <span style={{ fontWeight: 600, color: '#475569' }}>Total Expenses:</span>
-                <span style={{ fontWeight: 700, fontFamily: 'monospace', color: '#e11d48' }}>- {formatPKR(data.totalExpenses)}</span>
+                <span style={{ fontWeight: 700, fontFamily: 'monospace', color: '#e11d48' }}>{formatPKR(-data.totalExpenses)}</span>
               </div>
               <div style={{ 
                 padding: '16px', 
@@ -338,10 +346,10 @@ export default function ProfitLossModule({ defaultFrom, defaultTo }: { defaultFr
               }}>
                 <span style={{ fontWeight: 800, fontSize: '15px', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <TrendingUp size={18} />
-                  NET {data.netProfit >= 0 ? 'PROFIT' : 'LOSS'}
+                  {selectedBilti ? 'CONTRIBUTION' : data.netProfit >= 0 ? 'NET PROFIT' : 'NET LOSS'}
                 </span>
                 <span style={{ fontWeight: 800, fontSize: '18px', fontFamily: 'monospace' }}>
-                  PKR {formatPKR(Math.abs(data.netProfit))}
+                  PKR {formatPKR(selectedBilti ? data.netProfit : Math.abs(data.netProfit))}
                 </span>
               </div>
             </div>

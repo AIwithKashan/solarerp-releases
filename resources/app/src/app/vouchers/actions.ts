@@ -1,5 +1,7 @@
 'use server';
 
+import {ledgerAccounts} from '@/lib/accountingUtils';
+import {cents} from '@/lib/balanceSheet';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 
@@ -43,45 +45,8 @@ export async function getBankAccounts(): Promise<ActionResult<Account[]>> {
 
 export async function getPartyAccounts(): Promise<ActionResult<Account[]>> {
   try {
-    // Reconcile purchases first so supplier remaining dues are accurate
-    await reconcileSupplierPurchases();
-
-    const data = await prisma.account.findMany({
-      orderBy: { account_title: 'asc' }
-    });
-
-    // Aggregate dues for Suppliers
-    const unpaidPurchases = await prisma.purchase.groupBy({
-      by: ['supplier_id'],
-      where: { paymentStatus: { in: ['unpaid', 'partial'] }, supplier_id: { not: null } },
-      _sum: { remainingAmount: true }
-    });
-
-    // Aggregate dues for Customers
-    const unpaidSales = await prisma.sale.groupBy({
-      by: ['customer_id'],
-      where: { status: { in: ['unpaid', 'partial'] }, customer_id: { not: null } },
-      _sum: { remaining_balance: true }
-    });
-
-    const supplierDues = unpaidPurchases.reduce((acc, curr) => {
-      if (curr.supplier_id) acc[curr.supplier_id] = curr._sum.remainingAmount || 0;
-      return acc;
-    }, {} as Record<string, number>);
-
-    const customerDues = unpaidSales.reduce((acc, curr) => {
-      if (curr.customer_id) acc[curr.customer_id] = curr._sum.remaining_balance || 0;
-      return acc;
-    }, {} as Record<string, number>);
-
-    const enriched = data.map(account => {
-      let total_due = 0;
-      if (account.account_type === 'Suppliers') total_due = supplierDues[account.id] || 0;
-      if (account.account_type === 'Customers') total_due = customerDues[account.id] || 0;
-      return { ...account, total_due };
-    });
-
-    return { success: true, data: enriched as any };
+    const data=(await ledgerAccounts());
+    return {success:true,data:data as any};
   } catch (err) {
     return { success: false, error: extractMessage(err, 'Failed to fetch Party Accounts') };
   }
@@ -109,7 +74,7 @@ export async function createVoucher(payload: Omit<VoucherInsert, 'direction' | '
     if (direction === 'payment') {
       const mainAcc = await prisma.account.findUnique({ where: { id: payload.main_account_id } });
       if (mainAcc && (mainAcc.account_type === 'Cash Account' || mainAcc.account_type === 'Bank Account')) {
-        const available = await getAccountLiveBalance(payload.main_account_id);
+        const available = await getAccountLiveBalance(payload.main_account_id,undefined,payload.voucher_date);
         if (available < payload.amount) {
           return {
             success: false,
@@ -181,7 +146,7 @@ export async function createVoucher(payload: Omit<VoucherInsert, 'direction' | '
 
           const newPaid = (purchase.paidAmount || 0) + allocate;
           const newRemaining = purchase.amount - newPaid;
-          const newStatus = newRemaining <= 0.01 ? 'paid' : 'partial';
+          const newStatus = cents(newRemaining) <= 0 ? 'paid' : 'partial';
 
           await prisma.purchase.update({
             where: { id: purchase.id },
@@ -225,7 +190,7 @@ export async function createVoucher(payload: Omit<VoucherInsert, 'direction' | '
 
           const newReceived = (sale.total_received || 0) + allocate;
           const newRemaining = sale.net_total - newReceived;
-          const newStatus = newRemaining <= 0.01 ? 'paid' : 'partial';
+          const newStatus = cents(newRemaining) <= 0 ? 'paid' : 'partial';
 
           await prisma.sale.update({
             where: { id: sale.id },
@@ -312,7 +277,7 @@ export async function deleteVoucher(id: string): Promise<ActionResult<void>> {
       if (purchase) {
         const newPaid = Math.max(0, purchase.paidAmount - alloc.allocatedAmount);
         const newRemaining = purchase.amount - newPaid;
-        const newStatus = newRemaining >= purchase.amount - 0.01 ? 'unpaid' : (newRemaining <= 0.01 ? 'paid' : 'partial');
+        const newStatus = cents(newRemaining) >= cents(purchase.amount) ? 'unpaid' : (cents(newRemaining) <= 0 ? 'paid' : 'partial');
         
         await prisma.purchase.update({
           where: { id: purchase.id },
@@ -337,7 +302,7 @@ export async function deleteVoucher(id: string): Promise<ActionResult<void>> {
       if (sale) {
         const newReceived = Math.max(0, sale.total_received - alloc.allocatedAmount);
         const newRemaining = sale.net_total - newReceived;
-        const newStatus = newRemaining >= sale.net_total - 0.01 ? 'unpaid' : (newRemaining <= 0.01 ? 'paid' : 'partial');
+        const newStatus = cents(newRemaining) >= cents(sale.net_total) ? 'unpaid' : (cents(newRemaining) <= 0 ? 'paid' : 'partial');
         
         await prisma.sale.update({
           where: { id: sale.id },

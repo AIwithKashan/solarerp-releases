@@ -24,6 +24,8 @@ export default function StockModule({
 }) {
   const router = useRouter();
   
+  const [asOf,setAsOf]=useState(()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Karachi'}));
+  const [shown,setShown]=useState(asOf);
   const [data, setData] = useState<StockData[]>(initialData);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,9 +33,9 @@ export default function StockModule({
   const fetchData = async () => {
     setLoading(true);
     setError(null);
-    const result = await getStockReport();
+    const result = await getStockReport(asOf);
     if (result.success) {
-      setData(result.data);
+      setData(result.data); setShown(asOf);
     } else {
       setError(result.error);
     }
@@ -64,7 +66,7 @@ export default function StockModule({
       row.item, row.unit, row.in, row.out, row.stock, row.avg, row.value
     ]);
     
-    downloadCsv(csvString, `stock_report_${new Date().toISOString().split('T')[0]}.csv`);
+    downloadCsv(csvString, `stock_report_${shown}.csv`);
   };
 
   const formatCurrency = (val: number) => {
@@ -78,7 +80,7 @@ export default function StockModule({
       <div className="print-header" style={{ display: 'none' }}>
         <h1>AIwithKashan</h1>
         <p>Stock Valuation Report</p>
-        <p>Date: {new Date().toLocaleDateString()}</p>
+        <p>Date: {shown}</p>
       </div>
 
       <div className="account-form" style={{ marginBottom: '24px' }}>
@@ -96,10 +98,11 @@ export default function StockModule({
           </div>
           <div style={{ flex: 1 }}>
             <h1 className="form-title">Stock in Store</h1>
-            <p className="form-subtitle">Current inventory valuation using average cost method.</p>
+            <p className="form-subtitle">Moving average inventory value as of {shown}.</p>
           </div>
           
           <div className="form-actions">
+            <label>As of <input type="date" required value={asOf} onChange={e=>setAsOf(e.target.value)} /></label>
             <button className="btn-secondary" onClick={fetchData} disabled={loading}>
               <Search size={16} /> Refresh
             </button>

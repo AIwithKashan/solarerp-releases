@@ -1,6 +1,9 @@
 'use server';
 
+import {ledgerAccounts} from '@/lib/accountingUtils';
 import { revalidatePath } from 'next/cache';
+import {lineAmount as calculateAmount} from '@/lib/pricing';
+import { cents } from '@/lib/balanceSheet';
 import { prisma } from '@/lib/db';
 
 import type { Purchase, PurchaseInsert, PurchaseUpdate, ActionResult, Account } from '@/types/database';
@@ -19,29 +22,10 @@ function extractMessage(err: unknown, fallback: string): string {
   return fallback;
 }
 
-function calculateAmount(unit: string, qty: number, rate: number, power: number | null | undefined): number {
-  const normalizedUnit = unit.toLowerCase();
-  const isWattBased = ['watt', 'kw'].includes(normalizedUnit);
-  
-  if (isWattBased) {
-    const pVal = Number(power) || 0;
-    if (normalizedUnit === 'kw') {
-      return (pVal / 1000) * rate * qty;
-    }
-    return pVal * rate * qty;
-  }
-  return rate * qty;
-}
-
 export async function getSuppliers(): Promise<ActionResult<Account[]>> {
   try {
-    const data = await prisma.account.findMany({
-      where: { 
-        account_type: { in: ['Suppliers', 'Supplier', 'Supplier Account'] }
-      },
-      orderBy: { account_title: 'asc' }
-    });
-    return { success: true, data: data as any };
+    const data=(await ledgerAccounts()).filter(a=>['Suppliers','Supplier','Supplier Account'].includes(a.account_type));
+    return {success:true,data:data as any};
   } catch (err) {
     const message = extractMessage(err, 'Failed to fetch suppliers');
     console.error('[getSuppliers]', message, err);
@@ -64,13 +48,8 @@ export async function getPaymentAccounts(): Promise<ActionResult<Account[]>> {
 }
 
 /**
- * Automatically reconciles supplier purchases (FIFO) against:
- * 1. Payment Vouchers to the supplier (payments minus receipts)
- * 2. Journal Vouchers affecting the supplier (debits minus credits, including OB-SETUP)
- * 3. Contra Sale Payments (sale payments marked as Contra or linked to supplier account)
- * 4. Initial account debit balances (if legacy non-JV balance existed)
- *
- * Updates paidAmount, remainingAmount, and paymentStatus for all affected purchases.
+ * Reserve explicit supplier allocations first. Only the remaining net debit
+ * from settlements is available for FIFO. Opening balances are not payments.
  */
 export async function reconcileSupplierPurchases(targetSupplierId?: string | null): Promise<void> {
   try {
@@ -89,11 +68,9 @@ export async function reconcileSupplierPurchases(targetSupplierId?: string | nul
       // 1. Fetch all purchases for this supplier in FIFO order
       const purchases = await prisma.purchase.findMany({
         where: {
-          OR: [
-            { supplier_id: sup.id },
-            { supplier_name: sup.account_title }
-          ]
+          supplier_id:sup.id,invoice_no:{not:'OB-STOCK'}
         },
+        include:{allocations:true,voucher_allocations:true},
         orderBy: [
           { purchase_date: 'asc' },
           { created_at: 'asc' },
@@ -103,71 +80,30 @@ export async function reconcileSupplierPurchases(targetSupplierId?: string | nul
 
       if (!purchases || purchases.length === 0) continue;
 
-      // 2. Vouchers Net
-      const vouchers = await prisma.voucher.findMany({
-        where: {
-          OR: [
-            { party_account_id: sup.id },
-            { main_account_id: sup.id }
-          ]
-        }
-      });
-      let voucherNet = 0;
-      for (const v of vouchers) {
-        if (v.party_account_id === sup.id) {
-          voucherNet += (v.direction === 'payment' ? (v.amount || 0) : -(v.amount || 0));
-        } else if (v.main_account_id === sup.id) {
-          voucherNet += (v.direction === 'receipt' ? (v.amount || 0) : -(v.amount || 0));
-        }
+      // Preserve specifically allocated bills. Apply only unallocated settlements FIFO.
+      const [vouchers,journals,offsets,direct]=await Promise.all([
+        prisma.voucher.findMany({where:{OR:[{party_account_id:sup.id},{main_account_id:sup.id}]}}),
+        prisma.journalVoucherLine.findMany({where:{account_id:sup.id,voucher:{voucher_no:{not:'OB-SETUP'}}}}),
+        prisma.salePayment.findMany({where:{payment_account_id:sup.id,sale:{customer_id:sup.id}}}),
+        prisma.paymentVoucher.findMany({where:{supplierId:sup.id}})
+      ]);
+      let pool=0;
+      for(const v of vouchers) {
+        const delta=cents(v.amount)*(v.direction==='receipt'?1:-1);
+        if(v.main_account_id===sup.id) pool+=delta;
+        if(v.party_account_id===sup.id) pool-=delta;
       }
-
-      // 3. Journal Vouchers Net (Debits - Credits)
-      const jvLines = await prisma.journalVoucherLine.findMany({
-        where: { account_id: sup.id }
-      });
-      let jvNet = 0;
-      for (const j of jvLines) {
-        jvNet += ((j.debit || 0) - (j.credit || 0));
-      }
-
-      // 4. Contra Sale Payments
-      const contraPayments = await prisma.salePayment.findMany({
-        where: {
-          OR: [
-            { payment_account_id: sup.id },
-            { payment_account_name: { contains: 'Contra' }, sale: { customer_id: sup.id } }
-          ]
-        }
-      });
-      let contraNet = 0;
-      for (const cp of contraPayments) {
-        contraNet += (cp.amount || 0);
-      }
-
-      // 5. Initial account balance debit (if legacy non-JV balance existed)
-      let initialDebit = 0;
-      if (sup.balance && sup.balance > 0 && jvLines.length === 0) {
-        initialDebit = sup.balance;
-      }
-
-      let settlementPool = Math.max(0, voucherNet + jvNet + contraNet + initialDebit);
-
-      // 6. Allocate pool FIFO across purchases
-      for (const p of purchases) {
-        const pAmount = Number(p.amount) || 0;
-        let allocated = 0;
-
-        if (settlementPool >= pAmount) {
-          allocated = pAmount;
-          settlementPool -= pAmount;
-        } else if (settlementPool > 0) {
-          allocated = settlementPool;
-          settlementPool = 0;
-        } else {
-          allocated = 0;
-        }
-
-        const remaining = Math.max(0, pAmount - allocated);
+      for(const l of journals) pool+=cents(l.debit)-cents(l.credit);
+      for(const r of offsets) pool+=cents(r.amount);
+      for(const p of direct) pool+=cents(p.amount);
+      const reserved=purchases.map(p=>[...p.allocations,...p.voucher_allocations].reduce((s,a)=>s+cents(a.allocatedAmount),0));
+      pool=Math.max(0,pool-reserved.reduce((a,b)=>a+b,0));
+      for (const [index,p] of Array.from(purchases.entries())) {
+        const value=cents(p.amount);
+        const applied=Math.min(pool,Math.max(0,value-reserved[index]));
+        pool-=applied;
+        const allocated=(reserved[index]+applied)/100;
+        const remaining=Math.max(0,value-cents(allocated))/100;
         const status = remaining <= 0.001 ? 'paid' : (allocated > 0 ? 'partial' : 'unpaid');
 
         const currentPaid = Number(p.paidAmount) || 0;

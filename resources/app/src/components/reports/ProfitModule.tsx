@@ -188,7 +188,7 @@ export default function ProfitModule({
             </div>
             <div>
               <div className="stat-count">{formatCurrency(data.expenses)}</div>
-              <div className="stat-label">EXPENSES</div>
+              <div className="stat-label">EXPENSES</div><small>Other income {formatCurrency(data.other_income)}</small>
             </div>
           </div>
           <div className="stat-card stat-total" style={{ flex: 1.2, minWidth: '220px', background: 'linear-gradient(135deg, rgba(34,197,94,0.1), rgba(22,163,74,0.05))', borderColor: 'rgba(34,197,94,0.3)' }}>

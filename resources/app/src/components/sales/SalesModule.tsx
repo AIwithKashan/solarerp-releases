@@ -4,6 +4,7 @@
 // Client Component: manages all Sales Management UI, invoices, stock checks,
 // discount linking, bank accounts, and print-ready formats.
 
+import {lineAmount} from '@/lib/pricing';
 import {
   useState, useRef, useEffect, useCallback, useTransition,
 } from 'react';
@@ -898,13 +899,7 @@ function SaleForm({
         const q = parseFloat(String(updated.quantity)) || 0;
         const r = parseFloat(String(updated.rate)) || 0;
         const p = parseFloat(String(updated.power_watt)) || 0;
-        if (updated.accounting_unit.toLowerCase() === 'kw') {
-          updated.amount = (p / 1000) * r * q;
-        } else if (updated.accounting_unit.toLowerCase() === 'watt' || p > 0) {
-          updated.amount = p * r * q;
-        } else {
-          updated.amount = r * q;
-        }
+        updated.amount = lineAmount(updated.accounting_unit,q,r,p);
       }
 
       return updated;
@@ -963,20 +958,12 @@ function SaleForm({
       if (idx !== index) return it;
       const updated = { ...it, [field]: val };
       
-      const isWatt = ['watt', 'kw'].includes(updated.accounting_unit.toLowerCase());
+
       const q = parseFloat(String(updated.quantity)) || 0;
       const r = parseFloat(String(updated.rate)) || 0;
       const p = parseFloat(String(updated.power_watt)) || 0;
 
-      if (isWatt) {
-        if (updated.accounting_unit.toLowerCase() === 'kw') {
-          updated.amount = (p / 1000) * r * q;
-        } else {
-          updated.amount = p * r * q;
-        }
-      } else {
-        updated.amount = r * q;
-      }
+      updated.amount = lineAmount(updated.accounting_unit,q,r,p);
       return updated;
     }));
   };
@@ -1249,13 +1236,7 @@ function SaleForm({
                           const q = parseFloat(String(updated.quantity)) || 0;
                           const r = parseFloat(String(updated.rate)) || 0;
                           const p = parseFloat(String(updated.power_watt)) || 0;
-                          if (updated.accounting_unit.toLowerCase() === 'kw') {
-                            updated.amount = (p / 1000) * r * q;
-                          } else if (updated.accounting_unit.toLowerCase() === 'watt' || p > 0) {
-                            updated.amount = p * r * q;
-                          } else {
-                            updated.amount = r * q;
-                          }
+                          updated.amount = lineAmount(updated.accounting_unit,q,r,p);
                           return updated;
                         }));
                       }}

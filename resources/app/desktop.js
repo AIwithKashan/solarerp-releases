@@ -4,6 +4,8 @@ const path = require('path');
 const fs = require('fs');
 const http = require('http');
 
+const demo = process.argv.includes('--solar-demo');
+const host = !demo && process.env.SOLARERP_ALLOW_LAN === '1' ? '0.0.0.0' : '127.0.0.1';
 let nextProcess = null;
 let expressProcess = null;
 let mainWindow = null;
@@ -54,7 +56,7 @@ function autoDetectDatabaseDirectory() {
 
 // Main initialization function
 function initializeDatabaseAndStart(dbDirectory) {
-  let dbDir = dbDirectory;
+  let dbDir = demo ? path.join(app.getPath('userData'),'Demo-2.2.0') : dbDirectory;
 
   // Fallback if no path is configured in Registry
   if (!dbDir) {
@@ -69,25 +71,28 @@ function initializeDatabaseAndStart(dbDirectory) {
       fs.mkdirSync(dbDir, { recursive: true });
     } catch (err) {
       console.error(`[Database]: Failed to create directory ${dbDir}:`, err);
+      if (demo) throw err;
       // Absolute fallback to userData path if creation fails
       dbDir = path.join(app.getPath('userData'), 'database');
       fs.mkdirSync(dbDir, { recursive: true });
     }
   }
 
-  const dbPath = path.join(dbDir, 'dev.db');
-  const defaultDbPath = path.join(__dirname, 'server', 'prisma', 'dev.db');
+  const dbPath = path.join(dbDir, demo ? 'practice.sqlite' : 'dev.db');
+  const defaultDbPath = demo ? path.join(__dirname,'demo','January-2026.sqlite') : path.join(__dirname, 'server', 'prisma', 'dev.db');
 
   // Copy template database if no file is present
   if (!fs.existsSync(dbPath)) {
     try {
       if (fs.existsSync(defaultDbPath)) {
-        fs.copyFileSync(defaultDbPath, dbPath);
+        fs.copyFileSync(defaultDbPath, dbPath, fs.constants.COPYFILE_EXCL);
         console.log(`[Database]: Database seeded to ${dbPath}`);
       } else {
+        if (demo) throw Error("Demo template missing");
         console.warn(`[Database]: Default database template not found at ${defaultDbPath}`);
       }
     } catch (err) {
+      if (demo) throw err;
       console.error('[Database]: Failed to copy database template:', err);
     }
   } else {
@@ -97,9 +102,10 @@ function initializeDatabaseAndStart(dbDirectory) {
   // Set environments for child processes
   const sqliteUrl = 'file:' + dbPath.split(path.sep).join('/');
   process.env.DATABASE_URL = sqliteUrl;
-  process.env.JWT_SECRET = 'super_secret_jwt_key_solar_erp_2026';
-  process.env.DEV_EMAIL = 'admin@example.com';
-  process.env.DEV_PASSWORD = 'admin';
+  process.env.SOLAR_DEMO = demo ? '1' : '0';
+  process.env.JWT_SECRET = require('node:crypto').randomBytes(48).toString('hex');
+  process.env.GOOGLE_CLIENT_ID = '';
+  process.env.GOOGLE_CLIENT_SECRET = '';
 
   // Automatically migrate schema columns (e.g. bilti_no) before booting servers
   autoMigrateDatabase(dbPath, () => {
@@ -158,46 +164,6 @@ function autoMigrateDatabase(dbFilePath, callback) {
           }
         });
 
-        // ── Auto-reconcile supplier purchases on boot ──────
-        db.all("SELECT id, account_title, balance FROM Account WHERE account_type IN ('Suppliers', 'Supplier', 'Supplier Account')", (supErr, suppliers) => {
-          if (!supErr && suppliers && suppliers.length > 0) {
-            suppliers.forEach(sup => {
-              db.get("SELECT (COALESCE(SUM(debit), 0) - COALESCE(SUM(credit), 0)) AS net FROM JournalVoucherLine WHERE account_id = ?", [sup.id], (jErr, jRow) => {
-                const jvNet = (jRow && jRow.net) ? jRow.net : 0;
-                db.get("SELECT (COALESCE(SUM(CASE WHEN direction = 'payment' THEN amount ELSE -amount END), 0)) AS net FROM Voucher WHERE party_account_id = ?", [sup.id], (vErr, vRow) => {
-                  const vNet = (vRow && vRow.net) ? vRow.net : 0;
-                  db.get("SELECT COALESCE(SUM(p.amount), 0) AS net FROM SalePayment p LEFT JOIN Sale s ON p.sale_id = s.id WHERE p.payment_account_id = ? OR (p.payment_account_name LIKE '%Contra%' AND s.customer_id = ?)", [sup.id, sup.id], (cErr, cRow) => {
-                    const cNet = (cRow && cRow.net) ? cRow.net : 0;
-                    const pool = Math.max(0, jvNet + vNet + cNet);
-                    if (pool > 0) {
-                      db.all("SELECT id, amount, paidAmount, remainingAmount, paymentStatus FROM Purchase WHERE supplier_id = ? ORDER BY purchase_date ASC, created_at ASC, id ASC", [sup.id], (pErr, purchases) => {
-                        if (!pErr && purchases && purchases.length > 0) {
-                          let remPool = pool;
-                          purchases.forEach(p => {
-                            const pAmt = p.amount || 0;
-                            let alloc = 0;
-                            if (remPool >= pAmt) {
-                              alloc = pAmt;
-                              remPool -= pAmt;
-                            } else if (remPool > 0) {
-                              alloc = remPool;
-                              remPool = 0;
-                            }
-                            const newRem = Math.max(0, pAmt - alloc);
-                            const newStatus = newRem <= 0.001 ? 'paid' : (alloc > 0 ? 'partial' : 'unpaid');
-                            if (Math.abs((p.paidAmount || 0) - alloc) > 0.001 || Math.abs((p.remainingAmount || 0) - newRem) > 0.001 || p.paymentStatus !== newStatus) {
-                              db.run("UPDATE Purchase SET paidAmount = ?, remainingAmount = ?, paymentStatus = ? WHERE id = ?", [alloc, newRem, newStatus, p.id]);
-                            }
-                          });
-                        }
-                      });
-                    }
-                  });
-                });
-              });
-            });
-          }
-        });
       });
 
       db.close(() => {
@@ -215,7 +181,7 @@ function startBackend() {
   const expressPath = path.join(__dirname, 'server', 'index.js');
   expressProcess = spawn(process.execPath, [expressPath], {
     cwd: __dirname,
-    env: { ...process.env, PORT: '4000', CORS_ORIGIN: '*', ELECTRON_RUN_AS_NODE: '1', HOST: '0.0.0.0' }
+    env: { ...process.env, PORT: '4000', CORS_ORIGIN: 'http://localhost:3000', ELECTRON_RUN_AS_NODE: '1', HOST: host }
   });
 
   expressProcess.stdout.on('data', (data) => {
@@ -234,12 +200,12 @@ function startFrontend() {
   const nextBin = path.join(__dirname, 'node_modules', 'next', 'dist', 'bin', 'next');
   
   if (isProd) {
-    nextProcess = spawn(process.execPath, [nextBin, 'start', '-p', '3000', '-H', '0.0.0.0'], {
+    nextProcess = spawn(process.execPath, [nextBin, 'start', '-p', '3000', '-H', host], {
       cwd: __dirname,
       env: { ...process.env, PORT: '3000', ELECTRON_RUN_AS_NODE: '1' }
     });
   } else {
-    nextProcess = spawn(process.execPath, [nextBin, 'dev', '-p', '3000', '-H', '0.0.0.0'], {
+    nextProcess = spawn(process.execPath, [nextBin, 'dev', '-p', '3000', '-H', host], {
       cwd: __dirname,
       env: { ...process.env, PORT: '3000', ELECTRON_RUN_AS_NODE: '1' }
     });
@@ -255,7 +221,7 @@ function startFrontend() {
 }
 
 function checkServerReady(callback) {
-  const req = http.get('http://localhost:3000', (res) => {
+  const req = http.get('http://127.0.0.1:3000', (res) => {
     if (res.statusCode === 200) {
       callback();
     } else {
@@ -275,16 +241,23 @@ function createWindow() {
     title: "SolarERP",
     icon: path.join(__dirname, 'public', 'favicon.ico'),
     webPreferences: {
+      preload: path.join(__dirname,'preload.cjs'),
+      sandbox: true,
+      ...(demo ? {partition:'persist:solar-demo',additionalArguments:['--solar-demo']} : {}),
       nodeIntegration: false,
       contextIsolation: true
     }
   });
 
+  require('./release.cjs').register(mainWindow,demo);
+  mainWindow.webContents.on('will-navigate',(event,url)=>{
+    if(new URL(url).origin!=='http://localhost:3000') event.preventDefault();
+  });
   mainWindow.loadURL('http://localhost:3000');
 
   // Open external links and OAuth authorization windows in the user's default browser (Chrome, Edge, etc.)
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (new URL(url).protocol==='https:') shell.openExternal(url);
     return { action: 'deny' };
   });
 
@@ -293,7 +266,20 @@ function createWindow() {
   });
 }
 
-app.on('ready', () => {
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('ready', async () => {
+  // Refuse to attach a demo window to another instance's working database.
+  for (const port of [3000,4000]) {
+    const free=await new Promise(resolve=>{
+      const probe=require('node:net').createServer();
+      probe.once('error',()=>resolve(false));
+      probe.listen(port,host,()=>probe.close(()=>resolve(true)));
+    });
+    if (!free) {
+      require('electron').dialog.showErrorBox('SolarERP','Port '+port+' is busy. Close the other instance and reopen SolarERP.');
+      return app.quit();
+    }
+  }
   // 1. Read registry first
   getDatabasePathFromRegistry((registryPath) => {
     // 2. Initialize and boot servers

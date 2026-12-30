@@ -1,5 +1,8 @@
 'use server';
 
+import {loadBooks,today,money,sum,cashTypes,bankTypes} from '@/lib/books';
+import {parties} from '@/lib/reportViews';
+import {cents} from '@/lib/balanceSheet';
 import { prisma } from '@/lib/db';
 
 import type { ActionResult } from '@/types/database';
@@ -18,82 +21,14 @@ export async function getSummaryMetrics(): Promise<ActionResult<{
   try {
 
     
-    const now = new Date();
-    const firstDay = getLocalISODate(new Date(now.getFullYear(), now.getMonth(), 1));
-    const lastDay = getLocalISODate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
-    
-    const sales = await prisma.sale.findMany({
-      where: { sale_date: { gte: firstDay, lte: lastDay } },
-      select: { net_total: true }
-    });
-    
-    const monthlyRevenue = sales.reduce((sum, s) => sum + s.net_total, 0);
+    const date=today();
+    const b=await loadBooks(date);
+    const firstDay=date.slice(0,7)+'-01';
+    const monthlyRevenue=money(sum(b.sales,s=>s.sale_date>=firstDay?cents(s.net_total):0));
+    const {totalReceivables,totalPayables}=parties(b,firstDay).summary;
+    const liquidCash=money(sum(Array.from(b.ledger.values()),a=>
+      [...cashTypes,...bankTypes].includes(a.account_type)?a.balance:0));
 
-    const accounts = await prisma.account.findMany({
-      select: { id: true, account_type: true, balance: true }
-    });
-    
-    // Total Receivables & Payables based on unpaid invoices
-    const unpaidPurchases = await prisma.purchase.aggregate({
-      where: { paymentStatus: { in: ['unpaid', 'partial'] }, supplier_id: { not: null } },
-      _sum: { remainingAmount: true }
-    });
-    
-    const unpaidSales = await prisma.sale.aggregate({
-      where: { status: { in: ['unpaid', 'partial'] }, customer_id: { not: null } },
-      _sum: { remaining_balance: true }
-    });
-
-    let totalReceivables = unpaidSales._sum.remaining_balance || 0;
-    let totalPayables = unpaidPurchases._sum.remainingAmount || 0;
-    
-    // Liquid Cash = Opening Balances + Receipts - Payments + JVs for Cash and Bank Accounts
-    const cashBankAccounts = accounts.filter(a => ['Cash Account', 'Bank Account', 'Cash', 'Bank'].includes(a.account_type));
-    let liquidCash = 0;
-
-    for (const acc of cashBankAccounts) {
-      let balance = acc.balance || 0;
-      
-      // Vouchers where this is main account
-      const mainVouchers = await prisma.voucher.findMany({ where: { main_account_id: acc.id } });
-      mainVouchers.forEach(v => {
-        if (v.direction === 'receipt') balance += v.amount;
-        if (v.direction === 'payment') balance -= v.amount;
-      });
-
-      // Vouchers where this is party account
-      const partyVouchers = await prisma.voucher.findMany({ where: { party_account_id: acc.id } });
-      partyVouchers.forEach(v => {
-        if (v.direction === 'receipt') balance -= v.amount;
-        if (v.direction === 'payment') balance += v.amount;
-      });
-
-      // Sale Payments
-      const salePayments = await prisma.salePayment.aggregate({
-        where: { payment_account_id: acc.id },
-        _sum: { amount: true }
-      });
-      balance += salePayments._sum.amount || 0;
-
-      // Purchase Payments
-      const purchasePayments = await prisma.paymentVoucher.aggregate({
-        where: { paidFromAccountId: acc.id },
-        _sum: { amount: true }
-      });
-      balance -= purchasePayments._sum.amount || 0;
-
-      // Journal Vouchers
-      const jvLines = await prisma.journalVoucherLine.findMany({
-        where: { account_id: acc.id }
-      });
-      jvLines.forEach(line => {
-        balance += line.debit;
-        balance -= line.credit;
-      });
-
-      liquidCash += balance;
-    }
-    
     return { 
       success: true, 
       data: { monthlyRevenue, totalReceivables, totalPayables, liquidCash } 

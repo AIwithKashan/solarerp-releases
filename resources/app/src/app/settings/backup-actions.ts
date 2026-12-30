@@ -1,11 +1,14 @@
 'use server';
 
+import {randomUUID} from 'node:crypto';
 import fs from 'fs';
 import path from 'path';
 import { prisma } from '@/lib/db';
 import type { ActionResult } from '@/types/database';
 
 export interface BackupConfig {
+  state?:string;
+  expires?:number;
   clientId: string;
   clientSecret: string;
   refreshToken?: string;
@@ -38,7 +41,7 @@ export async function getBackupConfig(): Promise<ActionResult<BackupConfig | nul
     }
     const raw = fs.readFileSync(configPath, 'utf8');
     const data = JSON.parse(raw);
-    return { success: true, data };
+    return { success: true, data:{clientId:data.clientId,clientSecret:'',connected:!!data.connected,email:data.email} };
   } catch (err) {
     console.error('[getBackupConfig]', err);
     return { success: false, error: err instanceof Error ? err.message : 'Failed to read backup config' };
@@ -47,7 +50,7 @@ export async function getBackupConfig(): Promise<ActionResult<BackupConfig | nul
 
 function getMasterCredentials(): { id: string; secret: string } {
   try {
-    const configPath = path.join(process.cwd(), 'server', 'prisma', 'backup-config.json');
+    const configPath = getPaths().configPath;
     if (fs.existsSync(configPath)) {
       const parsed = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
       if (parsed.clientId && parsed.clientSecret) {
@@ -56,8 +59,8 @@ function getMasterCredentials(): { id: string; secret: string } {
     }
   } catch (_) {}
   return {
-    id: process.env.GOOGLE_CLIENT_ID || '',
-    secret: process.env.GOOGLE_CLIENT_SECRET || ''
+    id: '',
+    secret: ''
   };
 }
 
@@ -65,7 +68,7 @@ export async function getGoogleAuthUrl(customClientId?: string, customClientSecr
   try {
     const master = getMasterCredentials();
     const finalClientId = (customClientId && customClientId.trim()) ? customClientId.trim() : master.id;
-    const finalClientSecret = (customClientSecret && customClientSecret.trim()) ? customClientSecret.trim() : master.secret;
+    const finalClientSecret = (customClientSecret && customClientSecret.trim()) ? customClientSecret.trim() : (finalClientId === master.id ? master.secret : '');
 
     if (!finalClientId || !finalClientSecret) {
       throw new Error('Google OAuth Credentials are required.');
@@ -83,7 +86,8 @@ export async function getGoogleAuthUrl(customClientId?: string, customClientSecr
 
     // Save initial configuration before starting OAuth flow
     const config: BackupConfig = {
-      ...existing,
+      ...(existing.clientId === finalClientId ? existing : {}),
+      state:randomUUID(), expires:Date.now()+600000,
       clientId: finalClientId,
       clientSecret: finalClientSecret,
       connected: false
@@ -92,7 +96,7 @@ export async function getGoogleAuthUrl(customClientId?: string, customClientSecr
 
     const redirectUri = encodeURIComponent('http://localhost:3000/api/auth/google/callback');
     const scope = encodeURIComponent('https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email');
-    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${config.clientId}&redirect_uri=${redirectUri}&response_type=code&scope=${scope}&access_type=offline&prompt=consent`;
+    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?state=${config.state}&client_id=${encodeURIComponent(config.clientId)}&redirect_uri=${redirectUri}&response_type=code&scope=${scope}&access_type=offline&prompt=consent`;
 
     return { success: true, data: authUrl };
   } catch (err) {

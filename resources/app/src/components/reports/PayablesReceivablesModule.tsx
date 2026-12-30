@@ -30,7 +30,7 @@ interface ReceivableItem {
   totalReceived: number;
   amountDue: number;
   unpaidInvoicesCount: number;
-  unpaidInvoicesTotal: number;
+
   lastDate: string | null;
 }
 
@@ -45,7 +45,7 @@ interface PayableItem {
   totalPaid: number;
   amountToPay: number;
   unpaidInvoicesCount: number;
-  unpaidInvoicesTotal: number;
+
   lastDate: string | null;
 }
 
@@ -103,7 +103,7 @@ export default function PayablesReceivablesModule({ defaultDate }: { defaultDate
   };
 
   const formatPKR = (val: number) => {
-    return new Intl.NumberFormat('en-PK', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(val || 0);
+    return new Intl.NumberFormat('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val || 0);
   };
 
   // Filtered lists
@@ -238,7 +238,7 @@ export default function PayablesReceivablesModule({ defaultDate }: { defaultDate
                 PKR {formatPKR(data.summary.totalReceivables)}
               </div>
               <div className="pr-kpi-sub">
-                <span>{data.summary.receivablesCount} customer{data.summary.receivablesCount === 1 ? '' : 's'} with balance</span>
+                <span>{data.summary.receivablesCount} account{data.summary.receivablesCount === 1 ? '' : 's'} with balance</span>
               </div>
             </div>
 
@@ -258,7 +258,7 @@ export default function PayablesReceivablesModule({ defaultDate }: { defaultDate
                 PKR {formatPKR(data.summary.totalPayables)}
               </div>
               <div className="pr-kpi-sub">
-                <span>{data.summary.payablesCount} supplier{data.summary.payablesCount === 1 ? '' : 's'} to pay</span>
+                <span>{data.summary.payablesCount} account{data.summary.payablesCount === 1 ? '' : 's'} to pay</span>
               </div>
             </div>
 
@@ -356,10 +356,10 @@ export default function PayablesReceivablesModule({ defaultDate }: { defaultDate
                         <th style={{ width: '40px' }}>#</th>
                         <th>Customer / Party Name</th>
                         <th style={{ width: '120px' }}>Contact</th>
-                        <th className="pr-text-right" style={{ width: '110px' }}>Total Invoiced</th>
-                        <th className="pr-text-right" style={{ width: '110px' }}>Total Received</th>
+                        <th className="pr-text-right" style={{ width: '110px' }}>Period debits</th>
+                        <th className="pr-text-right" style={{ width: '110px' }}>Period credits</th>
                         <th className="pr-text-right" style={{ width: '130px', color: '#059669' }}>To Receive (Due)</th>
-                        <th style={{ width: '100px', textAlign: 'center' }}>Unpaid Invoices</th>
+                        <th style={{ width: '100px', textAlign: 'center' }}>Unallocated bills</th>
                         <th style={{ width: '90px' }}>Last Date</th>
                         <th className="no-print" style={{ width: '90px', textAlign: 'center' }}>Action</th>
                       </tr>
@@ -450,10 +450,10 @@ export default function PayablesReceivablesModule({ defaultDate }: { defaultDate
                         <th style={{ width: '40px' }}>#</th>
                         <th>Supplier / Creditor Name</th>
                         <th style={{ width: '120px' }}>Contact</th>
-                        <th className="pr-text-right" style={{ width: '110px' }}>Total Purchases</th>
-                        <th className="pr-text-right" style={{ width: '110px' }}>Total Paid by Us</th>
+                        <th className="pr-text-right" style={{ width: '110px' }}>Period credits</th>
+                        <th className="pr-text-right" style={{ width: '110px' }}>Period debits</th>
                         <th className="pr-text-right" style={{ width: '130px', color: '#e11d48' }}>To Pay (Liability)</th>
-                        <th style={{ width: '100px', textAlign: 'center' }}>Pending Invoices</th>
+                        <th style={{ width: '100px', textAlign: 'center' }}>Unallocated bills</th>
                         <th style={{ width: '90px' }}>Last Date</th>
                         <th className="no-print" style={{ width: '90px', textAlign: 'center' }}>Action</th>
                       </tr>

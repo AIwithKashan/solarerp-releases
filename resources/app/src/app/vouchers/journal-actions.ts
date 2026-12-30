@@ -5,6 +5,8 @@
 // Utilizes an atomic Postgres transaction function (RPC) for postings.
 // Revalidates paths to refresh components with updated balance states.
 
+import {ledgerAccounts} from '@/lib/accountingUtils';
+import {cents} from '@/lib/balanceSheet';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { getAccountLiveBalance } from '@/lib/accountingUtils';
@@ -30,10 +32,8 @@ function extractMessage(err: unknown, fallback: string): string {
  */
 export async function getAllAccounts(): Promise<ActionResult<Account[]>> {
   try {
-        const data = await prisma.account.findMany({
-      orderBy: { account_title: 'asc' }
-    });
-    return { success: true, data: data as any[] };
+    const data=(await ledgerAccounts());
+    return {success:true,data:data as any};
   } catch (err) {
     return { success: false, error: extractMessage(err, 'Failed to fetch ledger accounts') };
   }
@@ -79,8 +79,8 @@ export async function createJournalVoucher(
         return { success: false, error: `Account ID ${line.account_id} does not exist.` };
       }
 
-      const d = line.debit || 0;
-      const c = line.credit || 0;
+      const d = cents(line.debit || 0)/100;
+      const c = cents(line.credit || 0)/100;
 
       if (d < 0 || c < 0) {
         return { success: false, error: 'Debit and Credit amounts cannot be negative.' };
@@ -113,17 +113,22 @@ export async function createJournalVoucher(
       };
     }
 
+    // Keep the original journal detail, but settle each party only once on its net side.
+    const net=new Map<string,number>();
+    for(const l of finalLines) net.set(l.account_id,(net.get(l.account_id)||0)+cents(l.debit)-cents(l.credit));
+    const settlements=Array.from(net,([account_id,value])=>({account_id,debit:Math.max(0,value)/100,credit:Math.max(0,-value)/100}));
+
     // Check available balances for any Cash / Bank accounts being credited (money transferred out)
     const allAccountsFull = await prisma.account.findMany({
       where: { id: { in: finalLines.map(l => l.account_id) } }
     });
     const fullAccMap = new Map(allAccountsFull.map(a => [a.id, a]));
 
-    for (const line of finalLines) {
+    for (const line of settlements) {
       if (line.credit > 0) {
         const acc = fullAccMap.get(line.account_id);
         if (acc && (acc.account_type === 'Cash Account' || acc.account_type === 'Bank Account')) {
-          const available = await getAccountLiveBalance(line.account_id);
+          const available = await getAccountLiveBalance(line.account_id,undefined,header.voucher_date);
           if (available < line.credit) {
             return {
               success: false,
@@ -174,7 +179,7 @@ export async function createJournalVoucher(
       const lineAccounts = await tx.account.findMany({ where: { id: { in: accountIds } } });
       const accMap = new Map(lineAccounts.map(a => [a.id, a.account_type]));
 
-      for (const line of finalLines) {
+      for (const line of settlements) {
         const type = accMap.get(line.account_id);
         
         // ── Supplier: Debit clears purchases (paying them off) ──────────
@@ -193,7 +198,7 @@ export async function createJournalVoucher(
 
             const newPaid = (purchase.paidAmount || 0) + allocate;
             const newRemaining = purchase.amount - newPaid;
-            const newStatus = newRemaining <= 0.01 ? 'paid' : 'partial';
+            const newStatus = cents(newRemaining) <= 0 ? 'paid' : 'partial';
 
             ops.push(tx.purchase.update({
               where: { id: purchase.id },
@@ -208,38 +213,6 @@ export async function createJournalVoucher(
           }
         }
 
-        // ── Customer: Debit clears sales (they owe you, settle their invoice) ──
-        if (type === 'Customers' && line.debit > 0) {
-          const unpaidSales = await tx.sale.findMany({
-            where: { customer_id: line.account_id, status: { in: ['unpaid', 'partial'] } },
-            orderBy: { created_at: 'asc' }
-          });
-
-          let remainingAmount = line.debit;
-          for (const sale of unpaidSales) {
-            if (remainingAmount <= 0) break;
-            const currentRemaining = sale.remaining_balance || (sale.net_total - (sale.total_received || 0));
-            const allocate = Math.min(remainingAmount, currentRemaining);
-            if (allocate <= 0) continue;
-
-            const newReceived = (sale.total_received || 0) + allocate;
-            const newRemaining = sale.net_total - newReceived;
-            const newStatus = newRemaining <= 0.01 ? 'paid' : 'partial';
-
-            ops.push(tx.sale.update({
-              where: { id: sale.id },
-              data: { total_received: newReceived, remaining_balance: Math.max(0, newRemaining), status: newStatus }
-            }));
-
-            ops.push(tx.voucherSaleAllocation.create({
-              data: { journal_voucher_id: jv.id, sale_id: sale.id, allocatedAmount: allocate }
-            }));
-
-            remainingAmount -= allocate;
-          }
-        }
-
-        // ── Customer: Credit also clears sales (receiving payment from them) ──
         if (type === 'Customers' && line.credit > 0) {
           const unpaidSales = await tx.sale.findMany({
             where: { customer_id: line.account_id, status: { in: ['unpaid', 'partial'] } },
@@ -255,7 +228,7 @@ export async function createJournalVoucher(
 
             const newReceived = (sale.total_received || 0) + allocate;
             const newRemaining = sale.net_total - newReceived;
-            const newStatus = newRemaining <= 0.01 ? 'paid' : 'partial';
+            const newStatus = cents(newRemaining) <= 0 ? 'paid' : 'partial';
 
             ops.push(tx.sale.update({
               where: { id: sale.id },
@@ -270,36 +243,6 @@ export async function createJournalVoucher(
           }
         }
 
-        // ── Supplier: Credit also clears purchases (acknowledging their bill) ──
-        if (type === 'Suppliers' && line.credit > 0) {
-          const unpaidPurchases = await tx.purchase.findMany({
-            where: { supplier_id: line.account_id, paymentStatus: { in: ['unpaid', 'partial'] } },
-            orderBy: { created_at: 'asc' }
-          });
-
-          let remainingAmount = line.credit;
-          for (const purchase of unpaidPurchases) {
-            if (remainingAmount <= 0) break;
-            const currentRemaining = purchase.remainingAmount || (purchase.amount - (purchase.paidAmount || 0));
-            const allocate = Math.min(remainingAmount, currentRemaining);
-            if (allocate <= 0) continue;
-
-            const newPaid = (purchase.paidAmount || 0) + allocate;
-            const newRemaining = purchase.amount - newPaid;
-            const newStatus = newRemaining <= 0.01 ? 'paid' : 'partial';
-
-            ops.push(tx.purchase.update({
-              where: { id: purchase.id },
-              data: { paidAmount: newPaid, remainingAmount: Math.max(0, newRemaining), paymentStatus: newStatus }
-            }));
-
-            ops.push(tx.voucherPurchaseAllocation.create({
-              data: { journal_voucher_id: jv.id, purchase_id: purchase.id, allocatedAmount: allocate }
-            }));
-
-            remainingAmount -= allocate;
-          }
-        }
       }
 
       await Promise.all(ops);
@@ -387,7 +330,7 @@ export async function deleteJournalVoucher(id: string): Promise<ActionResult<voi
       if (purchase) {
         const newPaid = Math.max(0, purchase.paidAmount - alloc.allocatedAmount);
         const newRemaining = purchase.amount - newPaid;
-        const newStatus = newRemaining >= purchase.amount - 0.01 ? 'unpaid' : (newRemaining <= 0.01 ? 'paid' : 'partial');
+        const newStatus = cents(newRemaining) >= cents(purchase.amount) ? 'unpaid' : (cents(newRemaining) <= 0 ? 'paid' : 'partial');
         
         ops.push(prisma.purchase.update({
           where: { id: purchase.id },
@@ -406,7 +349,7 @@ export async function deleteJournalVoucher(id: string): Promise<ActionResult<voi
       if (sale) {
         const newReceived = Math.max(0, sale.total_received - alloc.allocatedAmount);
         const newRemaining = sale.net_total - newReceived;
-        const newStatus = newRemaining >= sale.net_total - 0.01 ? 'unpaid' : (newRemaining <= 0.01 ? 'paid' : 'partial');
+        const newStatus = cents(newRemaining) >= cents(sale.net_total) ? 'unpaid' : (cents(newRemaining) <= 0 ? 'paid' : 'partial');
         
         ops.push(prisma.sale.update({
           where: { id: sale.id },

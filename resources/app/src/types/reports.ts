@@ -36,6 +36,7 @@ export interface ProfitReport {
   cogs: number;
   gross_profit: number;
   expenses: number;
+  other_income: number;
   net_profit: number;
   sales_breakdown: ProfitReportSalesBreakdown[];
 }

@@ -37,6 +37,8 @@ interface ChartOfAccountsData {
     customers: AccountGroup;
     staff: AccountGroup;
     expenses: AccountGroup;
+    income: AccountGroup;
+    liabilities: AccountGroup;
     investors: AccountGroup;
     assets: AccountGroup;
   };
@@ -49,6 +51,8 @@ const SECTIONS = [
   { id: 'suppliers', label: 'Supplier Accounts' },
   { id: 'cash', label: 'Cash Account' },
   { id: 'bank', label: 'Bank Accounts' },
+  { id: 'income', label: 'Income' },
+  { id: 'liabilities', label: 'Other liabilities' },
   { id: 'expenses', label: 'Expense Accounts' },
   { id: 'customers', label: 'Customer / Receivable' },
   { id: 'assets', label: 'Assets & Property' },
@@ -95,7 +99,7 @@ export default function ChartOfAccountsModule({ defaultDate }: { defaultDate: st
   };
 
   const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('en-PK', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.abs(val) || 0);
+    return new Intl.NumberFormat('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(val) || 0);
   };
 
   const toggleSection = (id: string) => {
@@ -300,7 +304,7 @@ export default function ChartOfAccountsModule({ defaultDate }: { defaultDate: st
             <div className="coa-summary-grid">
               <div className="coa-summary-card coa-card-assets">
                 <h4>Total Assets</h4>
-                <div className="coa-value">{formatCurrency(data.financials.totalAssets)}</div>
+                <div className="coa-value">{data.financials.totalAssets < 0 ? '-' : ''}{formatCurrency(data.financials.totalAssets)}</div>
                 <div className="coa-subtitle">Cash, Bank, Stock, Receivables</div>
               </div>
               <div className="coa-summary-card coa-card-liabilities">
@@ -310,15 +314,15 @@ export default function ChartOfAccountsModule({ defaultDate }: { defaultDate: st
               </div>
               <div className="coa-summary-card coa-card-maliat">
                 <h4>Grand Total (Maliat)</h4>
-                <div className="coa-value">{formatCurrency(data.financials.maliat)}</div>
+                <div className="coa-value">{data.financials.maliat < 0 ? '-' : ''}{formatCurrency(data.financials.maliat)}</div>
                 <div className="coa-subtitle">Net Worth</div>
               </div>
             </div>
 
             {/* Growth Indicator */}
-            {data.financials.openingInvestment > 0 && (
+            {data.financials.openingInvestment !== 0 && (
               <div className="coa-growth-banner">
-                <span><strong>Opening Investment:</strong> {formatCurrency(data.financials.openingInvestment)}</span>
+                <span><strong>Net capital:</strong> {data.financials.openingInvestment < 0 ? '-' : ''}{formatCurrency(data.financials.openingInvestment)}</span>
                 <span className="coa-growth-divider">|</span>
                 <span>
                   <strong>Growth (Profit/Loss):</strong> 
@@ -331,11 +335,13 @@ export default function ChartOfAccountsModule({ defaultDate }: { defaultDate: st
 
             <div className="coa-sections-list">
               {renderSimpleRow('sales', 'Sale Accounts (Revenue)', data.totalSales, 'asset')}
-              {renderSimpleRow('purchases', 'Purchase Accounts (COGS)', data.totalPurchases, 'liability')}
+              {renderSimpleRow('purchases', 'Purchase Accounts (excluding opening stock)', data.totalPurchases, 'liability')}
               
               {renderAccountGroup('suppliers', 'Supplier Accounts (Payables)', data.groups.suppliers)}
               {renderAccountGroup('cash', 'Cash Account', data.groups.cash)}
               {renderAccountGroup('bank', 'Bank Accounts', data.groups.bank)}
+              {renderAccountGroup('income', 'Income Accounts', data.groups.income)}
+              {renderAccountGroup('liabilities', 'Other Liabilities', data.groups.liabilities)}
               {renderAccountGroup('expenses', 'Expense Accounts', data.groups.expenses)}
               
               {renderAccountGroup('customers', 'Customer Accounts (Receivables)', data.groups.customers)}
