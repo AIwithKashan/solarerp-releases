@@ -1,5 +1,7 @@
 'use server';
 
+import { panelDetail, saleDetails } from '@/lib/panelRates';
+import { reportCatalog } from '@/lib/reportCatalog';
 import { prisma } from '@/lib/db';
 import type { ActionResult } from '@/types/database';
 import type { DailyBookReport, ProfitReport, UnifiedTransaction } from '@/types/reports';
@@ -56,11 +58,12 @@ export async function getExpensesReport(start:string,end:string):Promise<ActionR
 
 export async function getPurchasesReport(startDate: string, endDate: string): Promise<ActionResult<any[]>> {
   try {
-        const data = await prisma.purchase.findMany({
+    const data = await prisma.purchase.findMany({
       where: { invoice_no:{not:'OB-STOCK'}, purchase_date: { gte: startDate, lte: endDate } },
       orderBy: { purchase_date: 'asc' }
     });
-    return { success: true, data: data as any };
+    const catalog=await reportCatalog();
+    return { success:true, data:data.map(p=>({...p,panelRate:panelDetail(p,catalog,false)})) };
   } catch (err) {
     return { success: false, error: extractMessage(err, 'Failed to fetch Purchases') };
   }
@@ -71,7 +74,7 @@ export async function getSalesReport(startDate: string, endDate: string): Promis
   try {
     const data = await prisma.sale.findMany({
       where: { sale_date: { gte: startDate, lte: endDate } },
-      include: { sale_items: true, sale_payments: true, sale_other_credits: true },
+      include: { sale_items: {orderBy:{id:'asc'}}, sale_payments: true, sale_other_credits: true },
       orderBy: { sale_date: 'asc' }
     });
 
@@ -82,7 +85,9 @@ export async function getSalesReport(startDate: string, endDate: string): Promis
     });
     const accTypeMap = new Map(accounts.map(a => [a.id, a.account_type]));
 
+    const catalog=await reportCatalog();
     const enriched = data.map(s => ({
+      panelRates:saleDetails(s,catalog),
       ...s,
       subtotal:money(cents(s.net_total)+cents(s.discount_amount)),
       customer_type: s.customer_id ? (accTypeMap.get(s.customer_id) || 'Customers') : 'Walk-in'

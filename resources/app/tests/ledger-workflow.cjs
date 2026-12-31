@@ -26,6 +26,15 @@ const {createPaymentVoucher,deletePaymentVoucher}=require('../src/app/purchases/
 const {createJournalVoucher,deleteJournalVoucher}=require('../src/app/vouchers/journal-actions.ts');
 const {createVoucher,deleteVoucher}=require('../src/app/vouchers/actions.ts');
 const ok=async fn=>{const r=await fn;assert.ok(r.success,r.error);return r.data};
+const {panelDetail,saleDetails}=require('../src/lib/panelRates.ts');
+const catalog=new Map([['panel','Solars'],['inverter','Inverters']]);
+const sample={item_name:'Panel',power_watt:550,quantity:2,rate:16500,accounting_unit:'Number'};
+const detail='Panel · 2 × 550 W = 1,100 W · Rs 30.00/W';
+for(const [accounting_unit,rate] of [['Number',16500],['Watt',30],['kW',30000]])
+  assert.equal(panelDetail({...sample,accounting_unit,rate},catalog),detail);
+for(const bad of [{power_watt:null},{power_watt:0},{quantity:0},{accounting_unit:'Box'},{item_name:'Inverter',accounting_unit:'Watt'}])
+  assert.equal(panelDetail({...sample,...bad},catalog),null);
+assert.deepEqual(saleDetails({sale_items:[sample,{...sample,item_name:'Inverter'},sample],discount_amount:0},catalog),[detail,detail]);
 const {lineAmount}=require('../src/lib/pricing.ts');
 assert.equal(lineAmount('Number',2,200,550),400);
 assert.equal(lineAmount('Watt',2,.25,550),275);
@@ -69,6 +78,62 @@ assert.equal((await db.voucherSaleAllocation.count()),1);
 assert.equal((await db.voucherPurchaseAllocation.count()),0);
 const v=await ok(createVoucher({main_account_id:'cash',main_account_name:'cash',party_account_id:'expense',party_account_name:'expense',amount:10,voucher_date:date,voucher_type:'Cash Payment'}));
 await j(line('bank',20,0),line('income',0,20));
+await ok(products.createProduct({item_name:'Panel',category:'Solars',accounting_unit:'Watt'}));
+const {getSalesReport,getPurchasesReport}=require('../src/app/reports/actions.ts');
+const {GET:ledger}=require('../src/app/api/reports/account-statement/route.ts');
+const report=async id=> (await (await ledger(new Request('http://localhost/api/reports/account-statement?accountId='+id+'&from='+date+'&to='+date))).json()).data;
+const sales=await ok(getSalesReport(date,date));
+const buys=await ok(getPurchasesReport(date,date));
+assert.equal(sales.length,1);
+assert.equal(buys.length,1);
+assert.equal(sales[0].net_total,790);
+assert.equal(buys[0].amount,1375);
+assert.equal(buys[0].panelRate,'10 × 550 W = 5,500 W · Rs 0.25/W');
+assert.deepEqual(sales[0].panelRates.slice().sort(),['Panel · 1 × 550 W = 550 W · Rs 0.363636/W (before discount)','Panel · 2 × 550 W = 1,100 W · Rs 0.50/W (before discount)']);
+const buyerLedger=await report('buyer'),supplierLedger=await report('supplier');
+assert.equal(buyerLedger.closingBalance,700);
+assert.equal(supplierLedger.closingBalance,1305);
+assert.deepEqual(buyerLedger.transactions.flatMap(t=>t.panelRates),sales[0].panelRates);
+assert.deepEqual(supplierLedger.transactions.flatMap(t=>t.panelRates),[buys[0].panelRate]);
+assert.deepEqual((await report('cash')).transactions.flatMap(t=>t.panelRates),[]);
+assert.deepEqual(await ok(getSalesReport('2026-01-02','2026-01-03')),[]);
+// Render reports with the query results from the temporary database.
+const navigation=require.resolve('next/navigation');
+require.cache[navigation]={exports:{useRouter:()=>({}),useSearchParams:()=>new URLSearchParams()}};
+const React=require('react');
+const {renderToStaticMarkup}=require('react-dom/server');
+const props={defaultFrom:date,defaultTo:date};
+for (const [name,initialData,expected] of [['Sale',sales,'Rs 0.50/W'],['Purchase',buys,'Rs 0.25/W']]){
+  const view=require('../src/components/reports/'+name+'Module.tsx').default;
+  const runtime=require('react/jsx-runtime'),csv=require('../src/lib/exportUtils.ts');
+  const saved={jsx:runtime.jsx,jsxs:runtime.jsxs,download:csv.downloadCsv};
+  let download,text;
+  try{
+    for(const key of ['jsx','jsxs'])runtime[key]=(type,props,...rest)=>{
+      if(type==='button' && props.onClick?.name==='handleExportCsv')download=props.onClick;
+      return saved[key](type,props,...rest);
+    };
+    csv.downloadCsv=content=>{text=content};
+    const markup=renderToStaticMarkup(React.createElement(view,{...props,initialData}));
+    assert.ok(markup.includes(expected),name+' missing panel price');
+    download();
+    assert.ok(text.includes(expected));
+    assert.equal(text.split('\n').length,3,'one header, one transaction and one total');
+    assert.ok(text.includes(name==='Sale'?',800,10,790,':',0.25,1375,'));
+  }finally{
+    runtime.jsx=saved.jsx;runtime.jsxs=saved.jsxs;csv.downloadCsv=saved.download;
+  }
+}
+const AccountView=require('../src/components/reports/AccountStatementModule.tsx').default;
+const originalState=React.useState;
+try{
+  // Simulate the completed fetch for a statement normally loaded after mount.
+  let pending=true;
+  React.useState=initial=>{if(pending && initial===null){pending=false;return originalState(buyerLedger)}return originalState(initial)};
+  const html=renderToStaticMarkup(React.createElement(AccountView,{...props,initialAccounts:[buyerLedger.account],defaultAccountId:'buyer'}));
+  assert.equal(html.split('Rs 0.50/W').length,2);
+}finally{React.useState=originalState}
+console.log('Panel details, ledger, receipts, dates and totals passed');
 const snap=await loadBooks(date),p=profit(snap,date);
 console.log('flow',p.totalSale,p.cogs,p.netProfit,snap.report.difference);
 assert.equal(p.netProfit,387.5);
@@ -91,6 +156,7 @@ assert.equal((await ok(getPurchases()))[0].paidAmount,0);
 await ok(updateSale(sale.id,header,items,[],[]));
 assert.equal((await ok(getSales()))[0].net_total,740);
 await ok(deleteSale(sale.id));
+assert.deepEqual((await report('buyer')).transactions.flatMap(t=>t.panelRates),[]);
 assert.equal((await loadBooks(date)).report.difference,0);
 console.log('workflow passed');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>db.$disconnect());

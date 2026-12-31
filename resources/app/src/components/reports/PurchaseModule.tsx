@@ -1,10 +1,19 @@
 'use client';
+import PanelDetails from './PanelDetails';
 
 import { useState, useEffect } from 'react';
 import { Calendar, Search, Printer, Download, ShoppingCart, ArrowLeft, Loader2, TrendingUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getPurchasesReport } from '@/app/reports/actions';
 import { downloadCsv, triggerPrint, generateCsv } from '@/lib/exportUtils';
+
+function rateUnit(unit:string) {
+  switch(unit.toLowerCase().trim()) {
+    case 'watt': return '/W';
+    case 'kw': return '/kW';
+    default: return '/pc';
+  }
+}
 
 export default function PurchaseModule({ 
   initialData, 
@@ -41,19 +50,20 @@ export default function PurchaseModule({
       invoice: p.invoice_no,
       supplier: p.supplier_name,
       item: `${p.item_name} ${p.power_watt ? `(${p.power_watt}W)` : ''}`,
-      qty: `${p.quantity} ${p.accounting_unit}`,
+      qty: String(p.quantity)+' '+(p.panelRate ? 'pcs' : p.accounting_unit),
+      panels: p.panelRate || '',
       rate: p.rate,
       amount: p.amount
     }));
 
     csvData.push({
-      date: '', invoice: 'TOTAL PURCHASES' as any, supplier: '', item: '', qty: '', rate: 0,
+      date: '', invoice: 'TOTAL PURCHASES' as any, supplier: '', item: '', qty: '', rate: 0, panels:'',
       amount: totalAmount
     });
 
-    const headers = ['Purchase Date', 'Invoice No', 'Supplier', 'Item', 'Quantity', 'Rate (Rs)', 'Amount (Rs)'];
+    const headers = ['Purchase Date', 'Invoice No', 'Supplier', 'Item', 'Quantity', 'Rate (Rs)', 'Amount (Rs)', 'Panel rate (Rs/W)'];
     const csvString = generateCsv(headers, csvData, (row) => [
-      row.date, row.invoice, row.supplier, row.item, row.qty, row.rate, row.amount
+      row.date, row.invoice, row.supplier, row.item, row.qty, row.rate, row.amount, row.panels
     ]);
     
     downloadCsv(csvString, `purchases_report_${fromDate}_to_${toDate}.csv`);
@@ -191,11 +201,12 @@ export default function PurchaseModule({
                       <td data-label="Item">
                         {p.item_name}
                         {p.power_watt > 0 && <span style={{ color: 'var(--c-text-muted)', marginLeft: '8px', fontSize: '0.85rem' }}>({p.power_watt}W)</span>}
+                        {p.panelRate && <PanelDetails lines={[p.panelRate]} />}
                       </td>
                       <td data-label="Qty" style={{ textAlign: 'center' }}>
-                        {p.quantity} <span style={{ color: 'var(--c-text-muted)', fontSize: '0.85em' }}>{p.accounting_unit}</span>
+                        {p.quantity} <span style={{ color: 'var(--c-text-muted)', fontSize: '0.85em' }}>{p.panelRate ? 'pcs' : p.accounting_unit}</span>
                       </td>
-                      <td data-label="Rate (Rs)" style={{ textAlign: 'right', color: 'var(--c-text-muted)' }}>{formatCurrency(p.rate)}</td>
+                      <td data-label="Rate (Rs)" style={{ textAlign: 'right', color: 'var(--c-text-muted)' }}>{formatCurrency(p.rate)}{p.panelRate && rateUnit(p.accounting_unit)}</td>
                       <td data-label="Amount (Rs)" style={{ textAlign: 'right', fontWeight: 600, color: 'var(--c-text)' }}>{formatCurrency(p.amount)}</td>
                     </tr>
                   ))}

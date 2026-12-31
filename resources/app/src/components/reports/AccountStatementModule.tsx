@@ -1,4 +1,5 @@
 'use client';
+import PanelDetails from './PanelDetails';
 import { useState, useEffect, useRef } from 'react';
 import { Printer, Calendar, Loader2, AlertCircle, Search, ChevronDown, Check, X, FileText, ArrowLeft } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -15,6 +16,7 @@ interface Transaction {
   timestamp?: number;
   ref: string;
   description: string;
+  panelRates?: string[];
   debit: number;
   credit: number;
   runningBalance: number;
@@ -360,7 +362,7 @@ export default function AccountStatementModule({
               {tx.timestamp && <span style={{ display: 'block', fontSize: '9px', color: '#94a3b8' }}>{new Date(tx.timestamp).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit', hour12: true })}</span>}
             </td>
                     <td style={{ padding: '8px', color: '#3b82f6', textDecoration: 'underline' }}>{tx.ref}</td>
-                    <td style={{ padding: '8px', color: '#334155' }}>{tx.description}</td>
+                    <td style={{ padding: '8px', color: '#334155' }}>{tx.description}<PanelDetails lines={tx.panelRates} /></td>
                     <td style={{ padding: '8px', textAlign: 'right', color: tx.debit > 0 ? '#334155' : 'transparent' }}>
                       {tx.debit > 0 ? formatPKR(tx.debit) : ''}
                     </td>

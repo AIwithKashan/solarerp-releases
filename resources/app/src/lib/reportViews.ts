@@ -1,4 +1,5 @@
 import { type Books, bankTypes, cashTypes, money, sum } from './books';
+import { panelDetail, saleDetails } from './panelRates';
 import { cents } from './balanceSheet';
 
 type Row = Books['ledger'] extends Map<string,infer V> ? V : never;
@@ -8,7 +9,7 @@ function period(a:Row,from:string) {
   return {lines,debit,credit,opening:a.balance-debit+credit};
 }
 
-export function statement(b:Books,id:string,from:string) {
+export function statement(b:Books,id:string,from:string,catalog:ReadonlyMap<string,string>=new Map()) {
   const a=b.ledger.get(id);
   if(!a) throw new Error('Unknown account');
   const meta=b.accounts.find(x=>x.id===id);
@@ -16,9 +17,15 @@ export function statement(b:Books,id:string,from:string) {
   const sign=isCreditNature?-1:1;
   const p=period(a,from);
   let running=p.opening;
+  const sales=new Map(b.sales.map(s=>[s.id,s]));
+  const purchases=new Map(b.purchases.map(p=>[p.id,p]));
   const transactions=p.lines.map(l=>{
+    const sale=l.kind==='sale' ? sales.get(l.sourceId) : undefined;
+    const purchase=l.kind==='purchase' ? purchases.get(l.sourceId) : undefined;
+    const detail=purchase && panelDetail(purchase,catalog,false);
+    const panelRates=sale ? saleDetails(sale,catalog) : detail ? [detail] : [];
     running+=l.amount;
-    return {date:l.date,ref:l.ref,description:l.description+(l.other?' · '+(b.ledger.get(l.other)?.account_title||''):''),
+    return {date:l.date,ref:l.ref,panelRates,description:l.description+(l.other?' · '+(b.ledger.get(l.other)?.account_title||''):''),
       debit:money(Math.max(l.amount,0)),credit:money(Math.max(-l.amount,0)),runningBalance:money(sign*running),
       sourceType:l.kind==='receipt'?'sale':l.kind,sourceId:l.sourceId};
   });

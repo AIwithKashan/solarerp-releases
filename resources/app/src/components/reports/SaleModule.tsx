@@ -1,4 +1,5 @@
 'use client';
+import PanelDetails from './PanelDetails';
 
 import { useState, useEffect } from 'react';
 import { Calendar, Search, Printer, Download, TrendingUp, ArrowLeft, Loader2 } from 'lucide-react';
@@ -40,21 +41,22 @@ export default function SaleModule({
       date: s.sale_date,
       invoice: s.invoice_no,
       customer: `${s.customer_name || 'Walk-in Customer'}${s.customer_type && s.customer_type !== 'Customers' ? ` (${s.customer_type})` : ''}`,
+      panels: (s.panelRates || []).join(' | '),
       subtotal: s.subtotal,
       discount: s.discount_amount,
       net: s.net_total
     }));
 
     csvData.push({
-      date: '', invoice: 'TOTAL SALES' as any, customer: '',
+      date: '', invoice: 'TOTAL SALES' as any, customer: '', panels:'',
       subtotal: totals.subtotal,
       discount: totals.discount,
       net: totals.net
     });
 
-    const headers = ['Sale Date', 'Invoice No', 'Customer Name', 'Subtotal (Rs)', 'Discount (Rs)', 'Net Total (Rs)'];
+    const headers = ['Sale Date', 'Invoice No', 'Customer Name', 'Subtotal (Rs)', 'Discount (Rs)', 'Net Total (Rs)', 'Panel rates (Rs/W)'];
     const csvString = generateCsv(headers, csvData, (row) => [
-      row.date, row.invoice, row.customer, row.subtotal, row.discount, row.net
+      row.date, row.invoice, row.customer, row.subtotal, row.discount, row.net, row.panels
     ]);
     
     downloadCsv(csvString, `sales_report_${fromDate}_to_${toDate}.csv`);
@@ -205,6 +207,7 @@ export default function SaleModule({
                             </span>
                           ) : null}
                         </div>
+                        <PanelDetails lines={s.panelRates} />
                       </td>
                       <td data-label="Subtotal (Rs)" style={{ textAlign: 'right', color: 'var(--c-text-muted)' }}>{formatCurrency(s.subtotal)}</td>
                       <td data-label="Discount (Rs)" style={{ textAlign: 'right', color: 'var(--c-danger)' }}>{s.discount_amount > 0 ? formatCurrency(s.discount_amount) : '-'}</td>
