@@ -243,7 +243,7 @@ function createWindow() {
     }
   });
 
-  require('./release.cjs').register(mainWindow);
+  require('./release.cjs').register(mainWindow,stopServices);
   mainWindow.webContents.on('will-navigate',(event,url)=>{
     if(new URL(url).origin!=='http://localhost:3000') event.preventDefault();
   });
@@ -286,7 +286,8 @@ app.on('window-all-closed', () => {
   }
 });
 
-app.on('will-quit', () => {
+app.on('will-quit', stopServices);
+function stopServices(){
   if (expressProcess) {
     try {
       expressProcess.kill();
@@ -297,4 +298,4 @@ app.on('will-quit', () => {
       nextProcess.kill();
     } catch (e) {}
   }
-});
+}

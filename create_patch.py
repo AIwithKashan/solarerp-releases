@@ -3,7 +3,12 @@ import sys,zipfile,re,sqlite3,hashlib,json
 from pathlib import Path
 def create_patch(app,output):
     if not (app/'.next/BUILD_ID').is_file(): raise ValueError('Missing Next production build')
-    files=[app/x for x in ('desktop.js','version.json','release.cjs','preload.cjs','install.ps1','public-key.json',
+    # Updater preflight prevents stale builds from restoring the broken startup installer.
+    updater=(app/'release.cjs').read_text(encoding='utf-8-sig')
+    desktop=(app/'desktop.js').read_text(encoding='utf-8-sig')
+    if 'function install(' not in updater or 'app.relaunch()' not in updater or 'stopServices' not in desktop or 'erp:switch' in updater:
+        raise ValueError('Build from the repaired desktop and update sources before publishing')
+    files=[app/x for x in ('desktop.js','version.json','release.cjs','preload.cjs','public-key.json',
         'server/index.js','server/src/controllers/auth.js','server/src/middleware/auth.js')]
     build=app/'.next'
     for p in build.rglob('*'):
@@ -16,8 +21,9 @@ def create_patch(app,output):
     with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED,compresslevel=7) as z:
         for p in files:
             name=p.relative_to(app).as_posix()
-            if p.resolve()!=p.absolute() or re.search(r'(^|/)(\.env|backup-config|license_config)|\.(db|pem|key|pfx)$',name,re.I): raise ValueError(name)
+            if p.resolve()!=p.absolute() or re.search(r'(^|/)(\.env|backup-config|license_config)|\.(db|dbf|sqlite|sqlite3|sql|bak|pem|key|pfx)$',name,re.I): raise ValueError(name)
             data=p.read_bytes()
+            if b'SQLite format 3\x00' in data: raise ValueError('Database content in '+name)
             if re.search(rb'gh[pousr]_[A-Za-z0-9]{30}|github_pat_|GOCSPX-|-----BEGIN [A-Z ]*PRIVATE KEY|AKIA[A-Z0-9]{16}|AIza[0-9A-Za-z_-]{35}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{30,}',data):raise ValueError('Credential pattern in '+name)
             z.writestr('resources/app/'+name,data)
     with zipfile.ZipFile(tmp) as z:

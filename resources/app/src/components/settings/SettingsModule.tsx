@@ -27,7 +27,8 @@ declare global {
     solarERP?: {check(): Promise<UpdateInfo>; install():Promise<void>;};
   }
 }
-const CURRENT_APP_VERSION = '2.2.1';
+import appVersion from '../../../version.json';
+const CURRENT_APP_VERSION = appVersion.version;
 
 const PAKISTAN_AREAS = [
   'Serai Naurang', 'Bannu', 'Lakki Marwat', 'Karak', 'Kohat',

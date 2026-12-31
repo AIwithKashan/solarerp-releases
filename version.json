@@ -1,12 +1,13 @@
 {
-  "version": "2.2.1",
-  "releaseDate": "2026-12-30",
-  "downloadUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.2.1/SolarERP-Patch.zip",
-  "patchUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.2.1/SolarERP-Patch.zip",
+  "version": "2.2.2",
+  "releaseDate": "2026-12-31",
+  "downloadUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.2.2/SolarERP-Patch.zip",
+  "patchUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.2.2/SolarERP-Patch.zip",
   "changelog": [
-    "Removed practice mode and the bundled sample database.",
-    "Retains accounting corrections and signed update notifications."
+    "One silent notification per new version. Install from Settings > About & Updates.",
+    "Retries interrupted downloads, verifies the signed package and restores previous files on a copy failure.",
+    "No database is included. Existing data stays in place."
   ],
-  "sha256": "d4810bfa0f03e5da18cc34f6447661cd78119e83de11e0614abc06ffcc15cca5",
-  "signature": "pO84ENDOa8Xei34VfYkFcON96ENC4CxatgylMbmuJeFWyeh9NH36Cj9IvwusHAAWN8xfmHHEdyqyXnCQOkGIOfHkCXqpqJ+ArGhBNF5/G7rBPwjt9q0/Zv6SBMI/UR2RIArWeOybINk3C008O7PJIjwlhu3uq+A/fkSTYiZPsikNvnO2a3aWUDm+W9AcE9suyqsM2qkc6jqC1qRSjU/rTqABXZeB0QSV2vNtezQbeQ3xVMzfkzWy9lI1OVdShd0wnC3SG85drhm1NoeT270cR3YRLHk+qE7fd7pSr59iwt6hamd39ZY3cGtSVBU+wULveU1nzBue5F1KtY4FYY2Ry8CuXCPVQfeKLHlqJp2a5f9M/S9xC8YZtq3J3EDl3gZaZAH7tpl64axEh1gADInhsCsX2E4tJLmlNvA8Ypa8gk9i5Zdty57/PSGDFcS9ryroBo52K1jAgJ6Mjw5wdB/g3nUjAQ/jufWJBrcGP4TlO8p29mIhTrDogdhZ9DYkkGfC"
+  "sha256": "d3b1279f09ab094e87652878c8144918707bc9a956c3e8e11d4e77db440b9778",
+  "signature": "Q6g06hw4HnAR2xRJgyCUNRwV20BPKx5OMwIWu3Z13wEbLN7iFk3h6WsBV+Cugr6gGouGcQvKCd36uWl84qtigXou3qpLC/zf4Dk5KD0vnLhwhS0oXVKIuKtAVosIhYFtbS9AgwRwAOrK0RxVpOy/RRJW1ivLM0UNe1HEmdaSJZjCK9X4bUruvmgX5WHTpTlNgqJTZK1uTxOFqjYrbwYfAQaP8RFVi23hMGBckHAJHXgjJk+1uJHl5VO0P3HqResi+nM9JA+jCBKLwY8jDZRIyFx7709enXug6UuEoxWDWgeniPO/C4xlm6u/I3HZXJz50kKNVxdrGaRYZIgcpQhZSAmTuiPQrPL3wUnbqVoHme+6DU8msOTxa2MiWPSMUIGGRapqSVx4UudXxx72Gs1AowRQtj8kSuvjEJ0F0HBOCkZQvmGwmdwAxE6HzjCvLEtjXBKxkmzWtPDGUyP+CETF1rJw6lgsRIFcZebcpupZqXcloWl+u235Dv034hQ7TnOU"
 }
