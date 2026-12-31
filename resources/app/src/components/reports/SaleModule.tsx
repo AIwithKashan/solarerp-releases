@@ -20,7 +20,10 @@ export default function SaleModule({
   
   const [fromDate, setFromDate] = useState(defaultFrom);
   const [toDate, setToDate] = useState(defaultTo);
-  const [data, setData] = useState<any[]>(initialData);
+  const [rows, setData] = useState<any[]>(initialData);
+  const [query,setQuery] = useState('');
+  const term=query.trim().toLowerCase();
+  const data=term ? rows.filter(s=>[s.invoice_no,s.bill_no].some(v=>v?.toLowerCase().includes(term))) : rows;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,6 +43,7 @@ export default function SaleModule({
     const csvData = data.map(s => ({
       date: s.sale_date,
       invoice: s.invoice_no,
+      bill: /^[=+@-]/.test(s.bill_no||'') ? "'"+s.bill_no : (s.bill_no||''),
       customer: `${s.customer_name || 'Walk-in Customer'}${s.customer_type && s.customer_type !== 'Customers' ? ` (${s.customer_type})` : ''}`,
       panels: (s.panelRates || []).join(' | '),
       subtotal: s.subtotal,
@@ -48,15 +52,15 @@ export default function SaleModule({
     }));
 
     csvData.push({
-      date: '', invoice: 'TOTAL SALES' as any, customer: '', panels:'',
+      date: '', invoice: 'TOTAL SALES' as any, bill:'', customer: '', panels:'',
       subtotal: totals.subtotal,
       discount: totals.discount,
       net: totals.net
     });
 
-    const headers = ['Sale Date', 'Invoice No', 'Customer Name', 'Subtotal (Rs)', 'Discount (Rs)', 'Net Total (Rs)', 'Panel rates (Rs/W)'];
+    const headers = ['Sale Date', 'Invoice No', 'Bill No', 'Customer Name', 'Subtotal (Rs)', 'Discount (Rs)', 'Net Total (Rs)', 'Panel rates (Rs/W)'];
     const csvString = generateCsv(headers, csvData, (row) => [
-      row.date, row.invoice, row.customer, row.subtotal, row.discount, row.net, row.panels
+      row.date, row.invoice, row.bill, row.customer, row.subtotal, row.discount, row.net, row.panels
     ]);
     
     downloadCsv(csvString, `sales_report_${fromDate}_to_${toDate}.csv`);
@@ -96,7 +100,7 @@ export default function SaleModule({
           </div>
           <div style={{ flex: 1 }}>
             <h1 className="form-title">Sales Report</h1>
-            <p className="form-subtitle">Comprehensive sales history including discounts and net totals.</p>
+            <p className="form-subtitle">Panel rates show quantity × watts per panel and Rs/W before invoice discounts.</p>
           </div>
           
           <div className="form-actions">
@@ -134,6 +138,11 @@ export default function SaleModule({
               />
             </div>
           </div>
+          <div className="field-group">
+            <label htmlFor="bill-search" className="field-label">Invoice or Bill No.</label>
+            <input id="bill-search" type="search" className="field-input" value={query}
+              onChange={e=>setQuery(e.target.value)} placeholder="Search this period" />
+          </div>
           <div className="field-group" style={{ justifyContent: 'flex-end' }}>
             <button className="btn-primary" onClick={fetchData} disabled={loading} style={{ background: 'linear-gradient(135deg, #ec4899, #be185d)' }}>
               {loading ? <Loader2 size={18} className="spin" /> : <Search size={18} />}
@@ -167,8 +176,9 @@ export default function SaleModule({
             <thead>
               <tr>
                 <th className="th-sortable" style={{ width: '100px' }}>Date</th>
-                <th className="th-sortable" style={{ width: '120px' }}>Invoice No</th>
+                <th className="th-sortable" style={{ width: '120px' }}>Invoice / Bill No.</th>
                 <th className="th-sortable">Customer</th>
+                <th className="th-sortable">Panel details (Rs/W)</th>
                 <th className="th-actions" style={{ width: '140px' }}>Subtotal (Rs)</th>
                 <th className="th-actions" style={{ width: '140px' }}>Discount (Rs)</th>
                 <th className="th-actions" style={{ width: '140px' }}>Net Total (Rs)</th>
@@ -177,14 +187,14 @@ export default function SaleModule({
             <tbody>
               {loading && data.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: '40px' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '40px' }}>
                     <Loader2 size={24} className="spin" style={{ margin: '0 auto', color: 'var(--c-text-subtle)' }} />
                     <div style={{ marginTop: '8px', color: 'var(--c-text-muted)' }}>Loading sales...</div>
                   </td>
                 </tr>
               ) : data.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', padding: '30px', color: 'var(--c-text-subtle)' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: '30px', color: 'var(--c-text-subtle)' }}>
                     No sales found for this period.
                   </td>
                 </tr>
@@ -193,7 +203,7 @@ export default function SaleModule({
                   {data.map((s, idx) => (
                     <tr key={idx} className="data-row">
                       <td className="td-num" data-label="Date" style={{ whiteSpace: 'nowrap' }}>{s.sale_date}</td>
-                      <td data-label="Invoice No" style={{ fontWeight: 500 }}>{s.invoice_no}</td>
+                      <td data-label="Invoice No" style={{ fontWeight: 500 }}>{s.invoice_no}{s.bill_no && <div style={{overflowWrap:'anywhere'}}>Bill {s.bill_no}</div>}</td>
                       <td className="td-title" data-label="Customer">
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                           <span>{s.customer_name || 'Walk-in Customer'}</span>
@@ -207,7 +217,9 @@ export default function SaleModule({
                             </span>
                           ) : null}
                         </div>
-                        <PanelDetails lines={s.panelRates} />
+                      </td>
+                      <td data-label="Panel details (Rs/W)">
+                        {s.panelRates?.length ? <PanelDetails lines={s.panelRates} /> : '—'}
                       </td>
                       <td data-label="Subtotal (Rs)" style={{ textAlign: 'right', color: 'var(--c-text-muted)' }}>{formatCurrency(s.subtotal)}</td>
                       <td data-label="Discount (Rs)" style={{ textAlign: 'right', color: 'var(--c-danger)' }}>{s.discount_amount > 0 ? formatCurrency(s.discount_amount) : '-'}</td>
@@ -215,7 +227,7 @@ export default function SaleModule({
                     </tr>
                   ))}
                   <tr className="data-row" style={{ background: 'color-mix(in srgb, #ec4899 10%, transparent)', fontWeight: 700, borderTop: '2px solid var(--c-border)' }}>
-                    <td colSpan={3} style={{ textAlign: 'right', color: '#be185d' }}>TOTAL SALES</td>
+                    <td colSpan={4} style={{ textAlign: 'right', color: '#be185d' }}>TOTAL SALES</td>
                     <td data-label="Subtotal" style={{ textAlign: 'right', color: 'var(--c-text-muted)' }}>{formatCurrency(totals.subtotal)}</td>
                     <td data-label="Discount" style={{ textAlign: 'right', color: 'var(--c-danger)' }}>{formatCurrency(totals.discount)}</td>
                     <td data-label="Net Sales" style={{ textAlign: 'right', color: '#be185d' }}>{formatCurrency(totals.net)}</td>

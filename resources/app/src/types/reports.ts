@@ -22,6 +22,7 @@ export interface DailyBookReport {
 
 export interface ProfitReportSalesBreakdown {
   invoice_no: string;
+  bill_no?: string | null;
   sale_date: string;
   customer_name: string | null;
   net_total: number;

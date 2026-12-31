@@ -332,7 +332,6 @@ function AccountForm({
     const e: FormErrors = {};
     if (!form.type)           e.type    = 'Account type is required';
     if (!form.title.trim())   e.title   = 'Account title is required';
-    if (!form.area.trim())    e.area    = 'Area / region is required';
     if (form.contact.trim() && !/^[\d\s\-+()]{7,}$/.test(form.contact)) {
       e.contact = 'Enter a valid phone number';
     }
@@ -442,7 +441,7 @@ function AccountForm({
 
         {/* Area / Region */}
         <div className="field-group">
-          <label className="field-label">Area / Region <span className="required">*</span></label>
+          <label className="field-label">Area / Region (optional)</label>
           <Combobox
             value={form.area}
             onChange={set('area')}
@@ -670,7 +669,7 @@ function AccountTable({
                         ) : null}
                       </div>
                     </td>
-                    <td data-label="Area / Region"><span className="area-tag"><MapPin size={12} />{acc.region}</span></td>
+                    <td data-label="Area / Region"> {acc.region ? <span className="area-tag"><MapPin size={12} />{acc.region}</span> : '—'}</td>
                     <td className="td-contact" data-label="Contact"><Phone size={12} />{acc.contact_number ?? '—'}</td>
                     <td>
                       <div className="row-actions">
@@ -708,7 +707,7 @@ function AccountTable({
                     </p>
                   ) : null}
                   <div className="card-meta">
-                    <span><MapPin size={12} />{acc.region}</span>
+                    {acc.region && <span><MapPin size={12} />{acc.region}</span>}
                     <span><Phone size={12} />{acc.contact_number ?? '—'}</span>
                   </div>
                 </div>

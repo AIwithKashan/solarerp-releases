@@ -1,5 +1,6 @@
 import { type Books, bankTypes, cashTypes, money, sum } from './books';
 import { panelDetail, saleDetails } from './panelRates';
+import {invoiceLabel} from './registerBills';
 import { cents } from './balanceSheet';
 
 type Row = Books['ledger'] extends Map<string,infer V> ? V : never;
@@ -25,7 +26,7 @@ export function statement(b:Books,id:string,from:string,catalog:ReadonlyMap<stri
     const detail=purchase && panelDetail(purchase,catalog,false);
     const panelRates=sale ? saleDetails(sale,catalog) : detail ? [detail] : [];
     running+=l.amount;
-    return {date:l.date,ref:l.ref,panelRates,description:l.description+(l.other?' · '+(b.ledger.get(l.other)?.account_title||''):''),
+    return {date:l.date,ref:l.ref,bill_no:['sale','receipt'].includes(l.kind)?b.bills.get(l.sourceId):undefined,panelRates,description:l.description+(l.other?' · '+(b.ledger.get(l.other)?.account_title||''):''),
       debit:money(Math.max(l.amount,0)),credit:money(Math.max(-l.amount,0)),runningBalance:money(sign*running),
       sourceType:l.kind==='receipt'?'sale':l.kind,sourceId:l.sourceId};
   });
@@ -90,7 +91,7 @@ export function channels(b:Books,types:string[],selected='all') {
   const tx=chosen.flatMap(a=>period(a,b.date).lines.map(l=>{
     const other=b.ledger.get(l.other||'');
     const type=l.amount>0?'receipt':other?.account_type==='Expense Account'?'expense':'payment';
-    return {billNo:l.ref,bankId:a.id,bankName:a.account_title,details:l.description,account:other?.account_title||l.description,
+    return {billNo:invoiceLabel(l.ref,l.kind==='receipt'?b.bills.get(l.sourceId):null),bankId:a.id,bankName:a.account_title,details:l.description,account:other?.account_title||l.description,
       amount:money(Math.abs(l.amount)),type,source:l.kind};
   }));
   const receipts=tx.filter(t=>t.type==='receipt'),payments=tx.filter(t=>t.type==='payment'),expenses=tx.filter(t=>t.type==='expense');
@@ -130,7 +131,7 @@ export function dayBook(b:Books) {
     const lines=[...s.sale_items,...s.sale_other_credits].map(i=>({product:i.item_name,qty:i.quantity,rate:i.rate,amount:money(cents(i.amount))}));
     const offset=cents(s.net_total)-sum(lines,l=>cents(l.amount));
     if(offset || !lines.length) lines.push({product:'Discount / net adjustment',qty:0,rate:0,amount:money(offset)});
-    return {billNo:s.invoice_no,account:s.customer_name||'Walk-in',lines};
+    return {billNo:invoiceLabel(s.invoice_no,b.bills.get(s.id)),account:s.customer_name||'Walk-in',lines};
   });
   const bills=new Map<string,{billNo:string;account:string;lines:{product:string;qty:number;rate:number;amount:number}[]}>();
   for(const p of b.purchases.filter(p=>p.purchase_date===b.date&&p.invoice_no!=='OB-STOCK')) {

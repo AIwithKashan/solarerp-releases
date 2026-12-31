@@ -98,7 +98,7 @@ export default function PurchaseModule({
           </div>
           <div style={{ flex: 1 }}>
             <h1 className="form-title">Purchases Report</h1>
-            <p className="form-subtitle">Detailed history of inventory acquisitions.</p>
+            <p className="form-subtitle">Panel rates show quantity × watts per panel and purchase price in Rs/W.</p>
           </div>
           
           <div className="form-actions">
@@ -172,6 +172,7 @@ export default function PurchaseModule({
                 <th className="th-sortable" style={{ width: '120px' }}>Invoice No</th>
                 <th className="th-sortable" style={{ width: '180px' }}>Supplier</th>
                 <th className="th-sortable">Item</th>
+                <th className="th-sortable">Panel details (Rs/W)</th>
                 <th className="th-sortable" style={{ width: '120px', textAlign: 'center' }}>Qty</th>
                 <th className="th-actions" style={{ width: '120px' }}>Rate (Rs)</th>
                 <th className="th-actions" style={{ width: '140px' }}>Amount (Rs)</th>
@@ -180,14 +181,14 @@ export default function PurchaseModule({
             <tbody>
               {loading && data.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '40px' }}>
+                  <td colSpan={8} style={{ textAlign: 'center', padding: '40px' }}>
                     <Loader2 size={24} className="spin" style={{ margin: '0 auto', color: 'var(--c-text-subtle)' }} />
                     <div style={{ marginTop: '8px', color: 'var(--c-text-muted)' }}>Loading purchases...</div>
                   </td>
                 </tr>
               ) : data.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: '30px', color: 'var(--c-text-subtle)' }}>
+                  <td colSpan={8} style={{ textAlign: 'center', padding: '30px', color: 'var(--c-text-subtle)' }}>
                     No purchases found for this period.
                   </td>
                 </tr>
@@ -201,7 +202,9 @@ export default function PurchaseModule({
                       <td data-label="Item">
                         {p.item_name}
                         {p.power_watt > 0 && <span style={{ color: 'var(--c-text-muted)', marginLeft: '8px', fontSize: '0.85rem' }}>({p.power_watt}W)</span>}
-                        {p.panelRate && <PanelDetails lines={[p.panelRate]} />}
+                      </td>
+                      <td data-label="Panel details (Rs/W)">
+                        {p.panelRate ? <PanelDetails lines={[p.panelRate]} /> : '—'}
                       </td>
                       <td data-label="Qty" style={{ textAlign: 'center' }}>
                         {p.quantity} <span style={{ color: 'var(--c-text-muted)', fontSize: '0.85em' }}>{p.panelRate ? 'pcs' : p.accounting_unit}</span>
@@ -211,7 +214,7 @@ export default function PurchaseModule({
                     </tr>
                   ))}
                   <tr className="data-row" style={{ background: 'color-mix(in srgb, #f59e0b 10%, transparent)', fontWeight: 700, borderTop: '2px solid var(--c-border)' }}>
-                    <td colSpan={6} style={{ textAlign: 'right', color: '#b45309' }}>TOTAL PURCHASES</td>
+                    <td colSpan={7} style={{ textAlign: 'right', color: '#b45309' }}>TOTAL PURCHASES</td>
                     <td data-label="Total" style={{ textAlign: 'right', color: '#b45309' }}>{formatCurrency(totalAmount)}</td>
                   </tr>
                 </>

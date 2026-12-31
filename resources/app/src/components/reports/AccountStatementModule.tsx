@@ -16,6 +16,7 @@ interface Transaction {
   timestamp?: number;
   ref: string;
   description: string;
+  bill_no?: string;
   panelRates?: string[];
   debit: number;
   credit: number;
@@ -321,8 +322,8 @@ export default function AccountStatementModule({
             <thead>
               <tr style={{ borderBottom: '2px solid #cbd5e1' }}>
                 <th style={{ padding: '8px', textAlign: 'left', color: '#475569', width: '130px' }}>Date</th>
-                <th style={{ padding: '8px', textAlign: 'left', color: '#475569', width: '120px' }}>Ref / Voucher No</th>
-                <th style={{ padding: '8px', textAlign: 'left', color: '#475569' }}>Description</th>
+                <th style={{ padding: '8px', textAlign: 'left', color: '#475569', width: '120px' }}>Ref / Bill No.</th>
+                <th style={{ padding: '8px', textAlign: 'left', color: '#475569' }}>Description / Panel Rs/W</th>
                 <th style={{ padding: '8px', textAlign: 'right', color: '#475569', width: '100px' }}>Debit (PKR)</th>
                 <th style={{ padding: '8px', textAlign: 'right', color: '#475569', width: '100px' }}>Credit (PKR)</th>
                 <th style={{ padding: '8px', textAlign: 'right', color: '#475569', width: '110px' }}>Balance</th>
@@ -361,7 +362,7 @@ export default function AccountStatementModule({
               {new Date(tx.date).toLocaleDateString('en-PK', { day: '2-digit', month: 'short' })}
               {tx.timestamp && <span style={{ display: 'block', fontSize: '9px', color: '#94a3b8' }}>{new Date(tx.timestamp).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit', hour12: true })}</span>}
             </td>
-                    <td style={{ padding: '8px', color: '#3b82f6', textDecoration: 'underline' }}>{tx.ref}</td>
+                    <td style={{ padding: '8px', color: '#3b82f6', textDecoration: 'underline' }}>{tx.ref}{tx.bill_no && <div style={{overflowWrap:'anywhere'}}>Bill {tx.bill_no}</div>}</td>
                     <td style={{ padding: '8px', color: '#334155' }}>{tx.description}<PanelDetails lines={tx.panelRates} /></td>
                     <td style={{ padding: '8px', textAlign: 'right', color: tx.debit > 0 ? '#334155' : 'transparent' }}>
                       {tx.debit > 0 ? formatPKR(tx.debit) : ''}

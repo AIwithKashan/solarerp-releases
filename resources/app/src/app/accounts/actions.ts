@@ -56,7 +56,6 @@ export async function createAccount(payload: AccountInsert): Promise<ActionResul
 
     if (!payload.account_type) throw new Error('Account type is required.');
     if (!payload.account_title?.trim()) throw new Error('Account title is required.');
-    if (!payload.region?.trim()) throw new Error('Region is required.');
 
     const titleNorm = payload.account_title.trim();
     const contactNorm = payload.contact_number?.trim() || '';
@@ -80,7 +79,7 @@ export async function createAccount(payload: AccountInsert): Promise<ActionResul
       data: {
         account_type: payload.account_type,
         account_title: titleNorm,
-        region: payload.region.trim(),
+        region: payload.region?.trim() || '',
         contact_number: contactNorm || null,
       }
     });
@@ -116,7 +115,7 @@ export async function updateAccount(payload: AccountUpdate): Promise<ActionResul
     const updateFields: any = {};
     if (fields.account_type) updateFields.account_type = fields.account_type;
     if (fields.account_title) updateFields.account_title = fields.account_title.trim();
-    if (fields.region) updateFields.region = fields.region.trim();
+    if (fields.region !== undefined) updateFields.region = fields.region.trim();
     if ('contact_number' in fields) {
       updateFields.contact_number = fields.contact_number?.trim() || null;
     }

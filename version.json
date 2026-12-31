@@ -1,13 +1,13 @@
 {
-  "version": "2.2.3",
+  "version": "2.2.4",
   "releaseDate": "2026-12-31",
-  "downloadUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.2.3/SolarERP-Patch.zip",
-  "patchUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.2.3/SolarERP-Patch.zip",
+  "downloadUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.2.4/SolarERP-Patch.zip",
+  "patchUrl": "https://github.com/AIwithKashan/solarerp-releases/releases/download/v2.2.4/SolarERP-Patch.zip",
   "changelog": [
-    "Panel quantity, total watts and Rs/W in Sales, Purchases and Account Ledger.",
-    "Panel details in printable reports and sales and purchase CSV exports.",
-    "Invoice totals and ledger balances are unchanged. No database included."
+    "Optional paper Bill No. on sales, invoices and linked reports. Search by invoice or bill number.",
+    "Visible Panel details (Rs/W) columns in Sales and Purchases.",
+    "Area is optional for accounts. No database included."
   ],
-  "sha256": "8c7210bd415f9f8e6622afd70cafec08a3e8c26383acef9ca6a7e58bb39737cb",
-  "signature": "v6wHMPkZl2yZeqRo828nzAdl846C24w6trHpHM4AdmSVE8jhpfw0vIi3jPQBMNwFb8AvGOOxwTG7zytEriAtuIS6dFcpMAkGyvgg9vjGrJ6w56GmDvqMaN77KxEYrLS5LUkijyJD7HPVnJFceGDgbeksAxZjQSTAPWVRcWIo5jUk+WU8GIP8q4U0o5Si0C4EM49ozKMWpA8are2VVFtybirdeimIcFfXrJ+J3n7EI2eDIbiXubtCXJyq2yzbUkzaNVYZN0mxyI4uQi/HeLRusf15/aHYYptHy060c9qt6M8vuVEoCBE9H6mcgIkVYYJACFaiAjHjYfLDzOQrKau1oe0Xo1Jgt0BkSzIW5AEBfyt0D/ClxfwYfC9QbHS5fVvuWA2YMX80tNYS7CORiTdoWCi3AVBvJ3cSJEbdyP6nU1laQg1Dv9KomGGP5zu1BTCw5Nzzn8glaVo7Fh+C6ynKw9BzGFmleylIaPdd2R61wnAIbTCHXAPLpLwIvXZPGRfP"
+  "sha256": "b620f8373f8a347e01eeab0dbdb11d72f27f5f34981613abfb8b778126805166",
+  "signature": "KPEz0DbeHjlR8DK7N/EBEoSBMMAsScmKtRnYcXJg/qUd7PYc1jWqlLyPuGw09uWwsV/PXT0q1SzaIXDXUpiH0RZuBVfDrHdrMhLiAkH66MGhY1xAA4zR0E40hAs1RIro5ndIfKLZ6BN3vtSA72ltgnMWAKCgP8j8bJw4H8IJCtoBoKNaR9y8J7L0vlcJQAiZew80xR/Be4bksLyUSYkUb29b8GyQ7pOSy0kkvxEn0/ITAQkJJRMSZ2LJZquqrtoGfyVUcGoRw0CuYxEWB46KzqHvew5YaTmuGWQSUImie8wWYmk6WdGG2SVzXNKSaZs4e4lhnrDA6GyChF714tOKddSLrCQ9qW1KS8LWZiEyPKbG3z1ejUrPaFzKTMyS8CxGI4hl7a1pQqhIQVg423b9zfq5FAlx0/Wv1PH9smOHbX/XMqY6qjvhgBM9ARp6VcWx6aLhdlqrkzn9vISk1cqBewXmzDXjSyZRaAhqVV0qlac6ae7uGRLE3EOSIeMi9W82"
 }

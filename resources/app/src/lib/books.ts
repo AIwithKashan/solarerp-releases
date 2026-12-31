@@ -1,4 +1,5 @@
 import type {Account, Prisma} from '@prisma/client';
+import {registerBills} from './registerBills';
 import {prisma} from './db';
 import {balanceSheet, cents, validSheetDate} from './balanceSheet';
 
@@ -38,7 +39,8 @@ export async function loadBooks(date:string, excludeVoucherId?:string, tx?:Prism
     row.debit+=Math.max(entry.amount,0);
     row.credit+=Math.max(-entry.amount,0);
   }
-  return {settings,accounts,sales,purchases,receipts,journals,report,ledger,date,businessName:settings?.business_name || 'Solar ERP'};
+  const bills=await registerBills(db);
+  return {bills,settings,accounts,sales,purchases,receipts,journals,report,ledger,date,businessName:settings?.business_name || 'Solar ERP'};
 }
 export type Books=Awaited<ReturnType<typeof loadBooks>>;
 export function stock(b:Books) {
@@ -104,7 +106,7 @@ export function profit(b:Books,from:string,bilti='') {
     if(!bilti) discount+=cents(s.discount_amount);
     revenue+=invoiceSales;
     cost+=invoiceCost;
-    if(!bilti || invoiceSales || invoiceCost) sales_breakdown.push({invoice_no:s.invoice_no,sale_date:s.sale_date,
+    if(!bilti || invoiceSales || invoiceCost) sales_breakdown.push({invoice_no:s.invoice_no,bill_no:b.bills.get(s.id)??null,sale_date:s.sale_date,
       customer_name:s.customer_name,net_total:money(invoiceSales),cogs:money(invoiceCost),gross_profit:money(invoiceSales-invoiceCost)});
   }
   function movements(type:string,sign:number) {

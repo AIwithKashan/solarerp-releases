@@ -1,5 +1,7 @@
 'use server';
 
+import {randomUUID} from 'node:crypto';
+import {registerBills,normalizeBill,billWrites} from '@/lib/registerBills';
 import {ledgerAccounts} from '@/lib/accountingUtils';
 import {lineAmount} from '@/lib/pricing';
 import {cents} from '@/lib/balanceSheet';
@@ -137,7 +139,8 @@ export async function getSales(): Promise<ActionResult<Sale[]>> {
     const data = await prisma.sale.findMany({
       orderBy: { created_at: 'desc' }
     });
-    return { success: true, data: data as any };
+    const bills=await registerBills();
+    return { success:true, data:data.map(s=>({...s,bill_no:bills.get(s.id)??null})) as any };
   } catch (err) {
     return { success: false, error: extractMessage(err, 'Failed to fetch sales') };
   }
@@ -161,7 +164,7 @@ export async function getSaleById(id: string): Promise<ActionResult<SaleWithRela
 
     if (!sale) throw new Error('Sale not found');
 
-    return { success: true, data: sale as any };
+    return { success: true, data: {...sale,bill_no:(await registerBills()).get(id)??null} as any };
   } catch (err) {
     return { success: false, error: extractMessage(err, 'Failed to fetch sale details') };
   }
@@ -201,12 +204,18 @@ export async function createSale(
     const count = await prisma.sale.count();
     const invoice_no = header.invoice_no || `SL-${1000 + count + 1}`;
 
-    const newSale = await prisma.sale.create({
+    const id=randomUUID();
+    const bill=normalizeBill(header.bill_no);
+    const [newSale] = await prisma.$transaction([prisma.sale.create({
       data: {
+        id,
         invoice_no,
         sale_date: header.sale_date,
         customer_id: header.customer_id || null,
         customer_name: header.customer_name,
+        reference: header.reference?.trim() || null,
+        customer_phone: header.customer_phone?.trim() || null,
+        customer_area: header.customer_area?.trim() || null,
         remarks: header.remarks || null,
         subtotal: subtotal,
         discount_percent: discountPercent,
@@ -245,14 +254,14 @@ export async function createSale(
           }))
         }
       }
-    });
+    }), ...(bill ? billWrites(id,bill) : [])]);
 
     if (header.customer_id) {
       await reconcileSupplierPurchases(header.customer_id);
     }
 
     revalidatePath(SALES_PATH);
-    return { success: true, data: newSale as any };
+    return { success: true, data: {...newSale,bill_no:bill} as any };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to create sale' };
   }
@@ -299,6 +308,7 @@ export async function updateSale(
     const status = cents(remaining) <= 0 ? 'paid' : (totalReceived > 0 ? 'partial' : 'unpaid');
 
     // Use transaction to completely replace child records
+    const bill=header.bill_no===undefined ? undefined : normalizeBill(header.bill_no);
     const [updatedSale] = await prisma.$transaction([
       prisma.sale.update({
         where: { id },
@@ -306,6 +316,9 @@ export async function updateSale(
           sale_date: header.sale_date,
           customer_id: header.customer_id || null,
           customer_name: header.customer_name,
+          reference: header.reference===undefined ? undefined : (header.reference?.trim() || null),
+          customer_phone: header.customer_phone===undefined ? undefined : (header.customer_phone?.trim() || null),
+          customer_area: header.customer_area===undefined ? undefined : (header.customer_area?.trim() || null),
           remarks: header.remarks || null,
           subtotal,
           discount_percent: discountPercent,
@@ -350,7 +363,8 @@ export async function updateSale(
           rate: c.rate || c.amount,
           amount: c.amount
         }))
-      })
+      }),
+      ...(bill===undefined ? [] : billWrites(id,bill))
     ]);
 
     if (header.customer_id) {
@@ -358,7 +372,7 @@ export async function updateSale(
     }
 
     revalidatePath(SALES_PATH);
-    return { success: true, data: updatedSale as any };
+    return { success: true, data: {...updatedSale,bill_no:bill===undefined ? (await registerBills()).get(id)??null : bill} as any };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to update sale' };
   }

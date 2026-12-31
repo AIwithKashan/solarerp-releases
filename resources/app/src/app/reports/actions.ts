@@ -1,5 +1,6 @@
 'use server';
 
+import { registerBills, invoiceLabel } from '@/lib/registerBills';
 import { panelDetail, saleDetails } from '@/lib/panelRates';
 import { reportCatalog } from '@/lib/reportCatalog';
 import { prisma } from '@/lib/db';
@@ -10,7 +11,7 @@ import {loadBooks, money, sum, stock, profit, today, cashTypes, type Books} from
 import {cents} from '@/lib/balanceSheet';
 
 function transaction(b:Books,e:Books['report']['entries'][number],balance:number):UnifiedTransaction {
-  return {source_id:e.sourceId,txn_date:e.date,ref_no:e.ref,account_id:e.id,
+  return {source_id:e.sourceId,txn_date:e.date,ref_no:invoiceLabel(e.ref,['sale','receipt'].includes(e.kind)?b.bills.get(e.sourceId):null),account_id:e.id,
     source_type:e.kind==='jv'?'JOURNAL_VOUCHER':e.kind==='sale'?'SALE':e.kind==='purchase'?'PURCHASE':e.kind==='receipt'?'SALE_PAYMENT_RECEIPT':'VOUCHER_MAIN',
     account_name:b.ledger.get(e.id)?.account_title||'',description:e.description,
     debit:money(Math.max(e.amount,0)),credit:money(Math.max(-e.amount,0)),balance:money(balance)};
@@ -86,7 +87,9 @@ export async function getSalesReport(startDate: string, endDate: string): Promis
     const accTypeMap = new Map(accounts.map(a => [a.id, a.account_type]));
 
     const catalog=await reportCatalog();
+    const bills=await registerBills();
     const enriched = data.map(s => ({
+      bill_no:bills.get(s.id)??null,
       panelRates:saleDetails(s,catalog),
       ...s,
       subtotal:money(cents(s.net_total)+cents(s.discount_amount)),

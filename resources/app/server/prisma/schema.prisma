@@ -89,10 +89,17 @@ model Sale {
   remarks           String?
   created_at        DateTime          @default(now())
   
+  register_bill       SaleRegisterBill?
   sale_items          SaleItem[]
   sale_payments       SalePayment[]
   sale_other_credits  SaleOtherCredit[]
   voucher_allocations VoucherSaleAllocation[]
+}
+
+model SaleRegisterBill {
+  sale_id String @id
+  bill_no String
+  sale Sale @relation(fields: [sale_id], references: [id], onDelete: Cascade)
 }
 
 model SaleItem {

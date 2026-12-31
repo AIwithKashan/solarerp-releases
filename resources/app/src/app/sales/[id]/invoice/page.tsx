@@ -2,7 +2,7 @@
 // Renders a clean, high-contrast, print-optimized A4 sales invoice.
 
 import { notFound } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { prisma } from '@/lib/db';
 import { getSaleById } from '@/app/sales/actions';
 import { getSettings } from '@/app/settings/actions';
 import type { SaleWithRelations, BusinessSettings } from '@/types/database';
@@ -62,12 +62,10 @@ export default async function SalesInvoicePage({ params }: { params: Promise<{ i
 
   if (sale.customer_id && (!customerContact || !customerAddress)) {
     try {
-      const supabase = await createClient();
-      const { data } = await supabase
-        .from('accounts')
-        .select('contact_number, region')
-        .eq('id', sale.customer_id)
-        .single();
+      const data = await prisma.account.findUnique({
+        where: {id:sale.customer_id},
+        select: {contact_number:true, region:true}
+      });
       if (data) {
         if (!customerContact) customerContact = data.contact_number;
         if (!customerAddress) customerAddress = data.region;
@@ -176,6 +174,9 @@ export default async function SalesInvoicePage({ params }: { params: Promise<{ i
                 <span style={{ color: 'var(--c-text-muted)' }}>Sale Date:</span>
                 <span>{saleDate}</span>
               </div>
+              {sale.bill_no && <div style={{display:'flex',justifyContent:'flex-end',gap:'8px'}}>
+                <span>Bill No.</span><strong style={{overflowWrap:'anywhere'}}>{sale.bill_no}</strong>
+              </div>}
               {sale.reference && (
                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                   <span style={{ color: 'var(--c-text-muted)' }}>Reference:</span>

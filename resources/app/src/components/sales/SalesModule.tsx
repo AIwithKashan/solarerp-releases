@@ -739,6 +739,7 @@ function SaleForm({
   const [customer_area, setCustomerArea]     = useState('');
 
   const selectedCustomer = customers.find(c => c.id === customer_id);
+  const [billNo,setBillNo] = useState('');
   const [reference, setReference]             = useState('');
   const [sale_date, setSaleDate]             = useState(new Date().toISOString().split('T')[0]);
   const [discount_amount, setDiscountAmt]    = useState(0);
@@ -759,6 +760,7 @@ function SaleForm({
       setCustomerName(editTarget.customer_name ?? '');
       setCustomerPhone(editTarget.customer_phone ?? '');
       setCustomerArea(editTarget.customer_area ?? '');
+      setBillNo(editTarget.bill_no ?? '');
       setReference(editTarget.reference ?? '');
       setSaleDate(editTarget.sale_date ? editTarget.sale_date.split('T')[0] : new Date().toISOString().split('T')[0]);
       setDiscountAmt(Number(editTarget.discount_amount) || 0);
@@ -792,6 +794,7 @@ function SaleForm({
       setCustomerName('');
       setCustomerPhone('');
       setCustomerArea('');
+      setBillNo('');
       setReference('');
       setSaleDate(new Date().toISOString().split('T')[0]);
       setDiscountAmt(0);
@@ -1013,6 +1016,7 @@ function SaleForm({
         customer_name: customer_name.trim(),
         customer_phone: customer_phone.trim() || null,
         customer_area: customer_area.trim() || null,
+        bill_no: billNo.trim() || null,
         reference: reference.trim() || null,
         sale_date,
         discount_percent,
@@ -1050,8 +1054,8 @@ function SaleForm({
               onChange={(id, name, phone, area) => {
                 setCustomerId(id || '');
                 setCustomerName(name);
-                if (phone !== undefined) setCustomerPhone(phone);
-                if (area !== undefined) setCustomerArea(area);
+                setCustomerPhone(phone ?? '');
+                setCustomerArea(area ?? '');
               }}
               customers={customers}
               placeholder="Search or type customer name…"
@@ -1147,6 +1151,16 @@ function SaleForm({
               />
             </div>
             {errors.sale_date && <p className="field-error">{errors.sale_date}</p>}
+          </div>
+
+          <div className="field-group">
+            <label className="field-label" htmlFor="register-bill">Bill No. (optional)</label>
+            <div className="input-wrapper">
+              <Hash size={16} className="input-icon" />
+              <input id="register-bill" className="field-input" maxLength={64}
+                placeholder="Paper register, e.g. A-0042" value={billNo}
+                onChange={e=>setBillNo(e.target.value)} disabled={isPending} />
+            </div>
           </div>
 
           {/* Invoice Number */}
@@ -1831,7 +1845,7 @@ function SaleTable({
   const filtered = sales
     .filter(s => {
       const q = search.toLowerCase();
-      return !q || s.customer_name?.toLowerCase().includes(q) || s.invoice_no.toLowerCase().includes(q) || s.sale_date.includes(q) || (s.remarks ?? '').toLowerCase().includes(q);
+      return !q || s.customer_name?.toLowerCase().includes(q) || s.bill_no?.toLowerCase().includes(q) || s.invoice_no.toLowerCase().includes(q) || s.sale_date.includes(q) || (s.remarks ?? '').toLowerCase().includes(q);
     })
     .sort((a, b) => {
       if (sortKey === 'net_total' || sortKey === 'total_received' || sortKey === 'remaining_balance' || sortKey === 'discount_percent') {
@@ -1868,7 +1882,7 @@ function SaleTable({
             <Search size={15} className="input-icon" />
             <input
               className="field-input search-input"
-              placeholder="Search sales by date, invoice #, customer…"
+              placeholder="Search date, invoice, bill no. or customer…"
               value={search}
               onChange={e => setSearch(e.target.value)}
             />
@@ -1910,7 +1924,7 @@ function SaleTable({
                 <tr key={s.id} className="data-row">
                   <td className="td-num">{i + 1}</td>
                   <td data-label="Date" style={{ whiteSpace: 'nowrap', fontWeight: 500 }}>{formatDatePK(s.sale_date)}</td>
-                  <td data-label="Invoice #" style={{ fontWeight: 700, color: 'var(--c-text-muted)', whiteSpace: 'nowrap' }}>{s.invoice_no}</td>
+                  <td data-label="Invoice #" style={{ fontWeight: 700, color: 'var(--c-text-muted)', whiteSpace: 'nowrap' }}>{s.invoice_no}{s.bill_no && <div style={{whiteSpace:'normal',overflowWrap:'anywhere'}}>Bill {s.bill_no}</div>}</td>
                   <td className="td-title" data-label="Customer" style={{ fontWeight: 600, maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={s.customer_name ?? ''}>
                     {s.customer_name ?? '—'}
                   </td>
@@ -1966,7 +1980,7 @@ function SaleTable({
                     <div className="card-icon-wrap" style={{ background: 'var(--c-primary-light)', color: 'var(--c-primary-dark)' }}><TrendingUp size={20} /></div>
                     <div className="card-actions">
                       <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 7px', background: 'var(--c-bg-alt)', border: '1px solid var(--c-border)', borderRadius: '4px', color: 'var(--c-text-muted)', marginRight: '6px' }}>
-                        {s.invoice_no}
+                        {s.invoice_no}{s.bill_no && <span> · Bill {s.bill_no}</span>}
                       </span>
                       <Link href={`/sales/${s.id}/invoice`} className="action-btn edit" title="Generate Invoice" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginRight: '4px' }}>
                         <FileText size={13} />

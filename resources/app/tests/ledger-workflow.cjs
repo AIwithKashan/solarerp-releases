@@ -42,9 +42,12 @@ assert.equal(lineAmount('kW',2,250,550),275);
 const date='2026-01-01';
 const acc=require('../src/app/accounts/actions.ts');
 const products=require('../src/app/products/actions.ts');
-const contact=await ok(acc.createAccount({account_title:'Test party',account_type:'Customers',region:'A'}));
+const contact=await ok(acc.createAccount({account_title:'Test party',account_type:'Customers'}));
+assert.equal(contact.region,'');
 await ok(acc.updateAccount({id:contact.id,region:'B'}));
 assert.equal((await ok(acc.getAccounts())).find(a=>a.id===contact.id).region,'B');
+await ok(acc.updateAccount({id:contact.id,region:''}));
+assert.equal((await ok(acc.getAccounts())).find(a=>a.id===contact.id).region,'');
 await ok(acc.deleteAccount(contact.id));
 const item=await ok(products.createProduct({item_name:'Fixture',category:'Solar',accounting_unit:'Watt'}));
 await ok(products.updateProduct({id:item.id,item_name:'Updated fixture'}));
@@ -65,8 +68,18 @@ const pv=await ok(createPaymentVoucher({supplierId:'supplier',supplierName:'supp
 assert.equal((await ok(getPurchases()))[0].paidAmount,100);
 const header={sale_date:date,customer_id:'buyer',customer_name:'buyer',discount_amount:10};
 const items=[{...product,rate:.5,amount:0},{...product,bilti_no:'B',accounting_unit:'Number',quantity:1,rate:200,amount:0}];
-const sale=await ok(createSale(header,items,[{payment_account_id:'cash',amount:100,pay_date:date}], [{item_name:'Service',quantity:1,amount:50,rate:50}]));
+// Exercise pre-upgrade files with no register table. Only the isolated fixture is changed.
+if(process.env.TEST_OLD_SCHEMA==='1') await db.$executeRawUnsafe('DROP TABLE IF EXISTS SaleRegisterBill');
+const {getSaleById}=require('../src/app/sales/actions.ts');
+const noBill=await ok(createSale(header,items,[],[]));
+assert.equal((await ok(getSaleById(noBill.id))).bill_no,null);
+await ok(deleteSale(noBill.id));
+const sale=await ok(createSale({...header,reference:'PO-9',bill_no:'  A-0042  '},items,[{payment_account_id:'cash',amount:100,pay_date:date}], [{item_name:'Service',quantity:1,amount:50,rate:50}]));
 assert.equal(sale.net_total,790);
+assert.equal(sale.bill_no,'A-0042');
+assert.equal((await ok(getSaleById(sale.id))).reference,'PO-9');
+assert.equal((await ok(getSales()))[0].bill_no,'A-0042');
+assert.equal((await createSale({...header,bill_no:'x'.repeat(65)},items,[],[])).success,false);
 const line=(account_id,debit,credit)=>({account_id,debit,credit,remarks:null});
 const j=async(...ls)=>ok(createJournalVoucher({voucher_date:date,remarks:null},ls));
 await j(line('buyer',30,0),line('supplier',0,30));
@@ -85,6 +98,7 @@ const report=async id=> (await (await ledger(new Request('http://localhost/api/r
 const sales=await ok(getSalesReport(date,date));
 const buys=await ok(getPurchasesReport(date,date));
 assert.equal(sales.length,1);
+assert.equal(sales[0].bill_no,'A-0042');
 assert.equal(buys.length,1);
 assert.equal(sales[0].net_total,790);
 assert.equal(buys[0].amount,1375);
@@ -92,6 +106,8 @@ assert.equal(buys[0].panelRate,'10 × 550 W = 5,500 W · Rs 0.25/W');
 assert.deepEqual(sales[0].panelRates.slice().sort(),['Panel · 1 × 550 W = 550 W · Rs 0.363636/W (before discount)','Panel · 2 × 550 W = 1,100 W · Rs 0.50/W (before discount)']);
 const buyerLedger=await report('buyer'),supplierLedger=await report('supplier');
 assert.equal(buyerLedger.closingBalance,700);
+assert.equal(buyerLedger.transactions.find(t=>t.sourceId===sale.id).bill_no,'A-0042');
+assert.ok(supplierLedger.transactions.every(t=>!t.bill_no));
 assert.equal(supplierLedger.closingBalance,1305);
 assert.deepEqual(buyerLedger.transactions.flatMap(t=>t.panelRates),sales[0].panelRates);
 assert.deepEqual(supplierLedger.transactions.flatMap(t=>t.panelRates),[buys[0].panelRate]);
@@ -118,6 +134,9 @@ for (const [name,initialData,expected] of [['Sale',sales,'Rs 0.50/W'],['Purchase
     assert.ok(markup.includes(expected),name+' missing panel price');
     download();
     assert.ok(text.includes(expected));
+    assert.ok(markup.includes('Panel details (Rs/W)'));
+    assert.equal(text.includes('A-0042'),name==='Sale');
+    assert.equal(markup.includes('A-0042'),name==='Sale');
     assert.equal(text.split('\n').length,3,'one header, one transaction and one total');
     assert.ok(text.includes(name==='Sale'?',800,10,790,':',0.25,1375,'));
   }finally{
@@ -131,12 +150,15 @@ try{
   let pending=true;
   React.useState=initial=>{if(pending && initial===null){pending=false;return originalState(buyerLedger)}return originalState(initial)};
   const html=renderToStaticMarkup(React.createElement(AccountView,{...props,initialAccounts:[buyerLedger.account],defaultAccountId:'buyer'}));
+  assert.ok(html.includes('A-0042'));
   assert.equal(html.split('Rs 0.50/W').length,2);
 }finally{React.useState=originalState}
 console.log('Panel details, ledger, receipts, dates and totals passed');
 const snap=await loadBooks(date),p=profit(snap,date);
 console.log('flow',p.totalSale,p.cogs,p.netProfit,snap.report.difference);
 assert.equal(p.netProfit,387.5);
+assert.equal(p.sales_breakdown[0].bill_no,'A-0042');
+assert.ok(require('../src/lib/reportViews.ts').dayBook(snap).sales[0].billNo.includes('A-0042'));
 assert.equal(snap.report.difference,0);
 assert.equal(profit(snap,date,'A').totalSale,543.13);
 assert.equal(profit(snap,date,'B').totalSale,197.50);
@@ -155,7 +177,17 @@ await ok(deletePaymentVoucher(pv.id));
 assert.equal((await ok(getPurchases()))[0].paidAmount,0);
 await ok(updateSale(sale.id,header,items,[],[]));
 assert.equal((await ok(getSales()))[0].net_total,740);
+assert.equal((await ok(getSaleById(sale.id))).bill_no,'A-0042');
+assert.equal((await ok(getSaleById(sale.id))).reference,'PO-9');
+for(const value of ['0009',null,'B/17']){
+  const updated=await ok(updateSale(sale.id,{...header,bill_no:value},items,[],[]));
+  assert.equal(updated.invoice_no,sale.invoice_no);
+  assert.equal((await ok(getSaleById(sale.id))).bill_no,value);
+  assert.equal(updated.net_total,740);
+}
 await ok(deleteSale(sale.id));
+assert.equal((await require('../src/lib/registerBills.ts').registerBills()).size,0);
+console.log('Optional area, bill create/edit/clear/delete, invoice identity, ledger and exports passed');
 assert.deepEqual((await report('buyer')).transactions.flatMap(t=>t.panelRates),[]);
 assert.equal((await loadBooks(date)).report.difference,0);
 console.log('workflow passed');

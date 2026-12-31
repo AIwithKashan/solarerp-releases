@@ -48,7 +48,7 @@ export default function ProfitModule({
     
     const csvData = data.sales_breakdown.map(s => ({
       date: s.sale_date,
-      invoice: s.invoice_no,
+      invoice: s.invoice_no+(s.bill_no?' · Bill '+s.bill_no:''),
       customer: s.customer_name || 'Walk-in Customer',
       sales: s.net_total,
       cogs: s.cogs,
@@ -242,7 +242,7 @@ export default function ProfitModule({
                     data.sales_breakdown.map((s, idx) => (
                       <tr key={idx} className="data-row">
                         <td className="td-num" data-label="Sale Date" style={{ whiteSpace: 'nowrap' }}>{s.sale_date}</td>
-                        <td data-label="Invoice No" style={{ fontWeight: 600 }}>{s.invoice_no}</td>
+                        <td data-label="Invoice No" style={{ fontWeight: 600 }}>{s.invoice_no}{s.bill_no && <div>Bill {s.bill_no}</div>}</td>
                         <td className="td-title" data-label="Customer">{s.customer_name || 'Walk-in Customer'}</td>
                         <td data-label="Net Sales (Rs)" style={{ textAlign: 'right', fontWeight: 500, color: 'var(--c-text)' }}>
                           {formatCurrency(s.net_total)}
