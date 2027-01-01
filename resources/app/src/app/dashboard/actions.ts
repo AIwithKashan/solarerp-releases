@@ -56,9 +56,9 @@ export async function getRecentActivity(): Promise<ActionResult<any[]>> {
   try {
 
     
-    const sales = await prisma.sale.findMany({ take: 10, orderBy: { created_at: 'desc' } });
-    const purchases = await prisma.purchase.findMany({ take: 10, orderBy: { created_at: 'desc' } });
-    const vouchers = await prisma.voucher.findMany({ take: 10, orderBy: { created_at: 'desc' } });
+    const sales = await prisma.sale.findMany({ where:{sale_date:{lte:today()}}, take: 10, orderBy: { created_at: 'desc' } });
+    const purchases = await prisma.purchase.findMany({ where:{purchase_date:{lte:today()}}, take: 10, orderBy: { created_at: 'desc' } });
+    const vouchers = await prisma.voucher.findMany({ where:{voucher_date:{lte:today()}}, take: 10, orderBy: { created_at: 'desc' } });
     
     const combined = [
       ...sales.map(s => ({
@@ -75,6 +75,7 @@ export async function getRecentActivity(): Promise<ActionResult<any[]>> {
         txn_date: p.purchase_date,
         description: `Purchase ${p.invoice_no}`,
         amount: p.amount,
+        outgoing: true,
         created_at: p.created_at
       })),
       ...vouchers.map(v => ({
@@ -83,6 +84,7 @@ export async function getRecentActivity(): Promise<ActionResult<any[]>> {
         txn_date: v.voucher_date,
         description: `Voucher ${v.voucher_no} - ${v.voucher_type}`,
         amount: v.amount,
+        outgoing: v.direction === 'payment',
         created_at: v.created_at
       }))
     ];
@@ -104,7 +106,7 @@ export async function getSalesTrend(): Promise<ActionResult<any[]>> {
     const startDate = getLocalISODate(fourteenDaysAgo);
     
     const data = await prisma.sale.findMany({
-      where: { sale_date: { gte: startDate } },
+      where: { sale_date: { gte: startDate, lte: getLocalISODate(now) } },
       select: { sale_date: true, net_total: true },
       orderBy: { sale_date: 'asc' }
     });

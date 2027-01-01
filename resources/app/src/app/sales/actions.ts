@@ -50,6 +50,7 @@ export async function getAvailableStock(): Promise<ActionResult<Array<{
   item_name: string;
   power_watt: number | null;
   bilti_no: string | null;
+  defaultUnit?: string;
   purchased: number;
   sold: number;
   available: number;
@@ -63,7 +64,7 @@ export async function getAvailableStock(): Promise<ActionResult<Array<{
         select: { item_name: true, power_watt: true, bilti_no: true, quantity: true }
       }),
       prisma.product.findMany({
-        select: { item_name: true }
+        select: { item_name: true, accounting_unit: true }
       })
     ]);
 
@@ -91,9 +92,11 @@ export async function getAvailableStock(): Promise<ActionResult<Array<{
       stockMap[key].sold += Number(s.quantity) || 0;
     });
 
+    const units=new Map(catalogProducts.map(p=>[p.item_name.trim().toLowerCase(),p.accounting_unit]));
+    const variants=new Set(Object.values(stockMap).map(s=>s.item_name.trim().toLowerCase()));
     // Ensure catalog products with 0 purchases appear in general stock
     catalogProducts.forEach(prod => {
-      if (!prod.item_name) return;
+      if (!prod.item_name || variants.has(prod.item_name.trim().toLowerCase())) return;
       const name = prod.item_name;
       const key = `${name.toLowerCase().trim()}::none::none`;
       if (!stockMap[key]) {
@@ -105,6 +108,7 @@ export async function getAvailableStock(): Promise<ActionResult<Array<{
       item_name: s.item_name,
       power_watt: s.power_watt,
       bilti_no: s.bilti_no,
+      defaultUnit: units.get(s.item_name.trim().toLowerCase()) || undefined,
       purchased: s.purchased,
       sold: s.sold,
       available: s.purchased - s.sold

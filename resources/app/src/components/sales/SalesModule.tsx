@@ -420,7 +420,7 @@ function ProductStockCombobox({ value, powerWatt, onChange, stockItems, placehol
   value: string;
   powerWatt: number | null;
   onChange: (item_name: string, powerWatt: number | null, bilti_no?: string | null) => void;
-  stockItems: Array<{ item_name: string; power_watt: number | null; bilti_no?: string | null; available: number }>;
+  stockItems: Array<{ item_name: string; power_watt: number | null; bilti_no?: string | null; available: number; defaultUnit?: string }>;
   placeholder: string;
   hasError?: boolean;
 }) {
@@ -729,7 +729,7 @@ function SaleForm({
   onClose: () => void;
   customers: Account[];
   bankAccounts: Account[];
-  stockItems: Array<{ item_name: string; power_watt: number | null; bilti_no?: string | null; available: number }>;
+  stockItems: Array<{ item_name: string; power_watt: number | null; bilti_no?: string | null; available: number; defaultUnit?: string }>;
   purchaseBiltis?: string[];
 }) {
   // Form state elements
@@ -1235,7 +1235,8 @@ function SaleForm({
                       value={it.item_name}
                       powerWatt={it.power_watt}
                       onChange={(val, watt, bilti) => {
-                        const unit = watt ? 'Watt' : 'Number';
+                        const preferred = stockItems.find(s=>s.item_name===val && s.power_watt===watt)?.defaultUnit;
+                        const unit = watt ? (preferred || 'Watt') : 'Number';
                         setItems(prev => prev.map((item, i) => {
                           if (i !== idx) return item;
                           const updated = {
@@ -1273,7 +1274,7 @@ function SaleForm({
 
                   {/* 4. Power Rating (Watts - Read-only and Locked) */}
                   <div className="field-group">
-                    <label className="field-label">Power (Watt)</label>
+                    <label className="field-label">Watts per panel</label>
                     <div className="input-wrapper">
                       {it.power_watt ? <Lock size={13} className="input-icon" style={{ color: 'var(--c-text-subtle)' }} /> : null}
                       <input
@@ -1928,7 +1929,7 @@ function SaleTable({
                   <td className="td-title" data-label="Customer" style={{ fontWeight: 600, maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={s.customer_name ?? ''}>
                     {s.customer_name ?? '—'}
                   </td>
-                  <td data-label="Discount (%)">{s.discount_percent}%</td>
+                  <td data-label="Discount (%)">{Number(s.discount_percent || 0).toFixed(2)}%</td>
                   <td data-label="Net Total" style={{ fontWeight: 700 }}>{formatPKR(s.net_total)}</td>
                   <td data-label="Received" style={{ fontWeight: 600, color: 'var(--c-primary)' }}>{formatPKR(s.total_received)}</td>
                   <td data-label="Remaining Balance">
@@ -1997,7 +1998,7 @@ function SaleTable({
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', margin: '14px 0', padding: '10px 0', borderTop: '1px solid var(--c-border)', borderBottom: '1px solid var(--c-border)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                       <span style={{ color: 'var(--c-text-muted)' }}>Discount:</span>
-                      <span>{s.discount_percent}% (-PKR {formatPKR(s.discount_amount)})</span>
+                      <span>{Number(s.discount_percent || 0).toFixed(2)}% (-PKR {formatPKR(s.discount_amount)})</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                       <span style={{ color: 'var(--c-text-muted)' }}>Net Total:</span>
@@ -2162,7 +2163,7 @@ export default function SalesModule({
   initialSales: Sale[];
   initialCustomers: Account[];
   initialBankAccounts: Account[];
-  initialStock: Array<{ item_name: string; power_watt: number | null; bilti_no?: string | null; available: number }>;
+  initialStock: Array<{ item_name: string; power_watt: number | null; bilti_no?: string | null; available: number; defaultUnit?: string }>;
   initialBiltis?: string[];
   settings: BusinessSettings;
 }) {
@@ -2183,7 +2184,7 @@ export default function SalesModule({
   const [sales, setSales]             = useState<Sale[]>(initialSales);
   const [customers, setCustomers]     = useState<Account[]>(initialCustomers);
   const [bankAccounts, setBankAccounts] = useState<Account[]>(initialBankAccounts);
-  const [stockItems, setStockItems]   = useState<Array<{ item_name: string; power_watt: number | null; bilti_no?: string | null; available: number }>>(initialStock);
+  const [stockItems, setStockItems]   = useState<Array<{ item_name: string; power_watt: number | null; bilti_no?: string | null; available: number; defaultUnit?: string }>>(initialStock);
   const [purchaseBiltis, setPurchaseBiltis] = useState<string[]>(initialBiltis);
   const [editTarget, setEditTarget]   = useState<SaleWithRelations | null>(null);
   const [isSheetOpen, setIsSheetOpen] = useState(false);

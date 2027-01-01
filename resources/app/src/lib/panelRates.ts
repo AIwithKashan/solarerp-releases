@@ -23,11 +23,9 @@ export function panelDetail(line:Line, catalog:Catalog, includeName=true):string
       line.quantity<=0 || !Number.isFinite(line.rate) || line.rate<0) return null;
   if (!perWatt && !['number','nos','nos.','n/o','piece','pieces','pcs','pc','unit','units','each'].includes(unit)) return null;
   const rate=unit==='watt' ? line.rate : unit==='kw' ? line.rate/1000 : line.rate/watt;
-  const watts=line.quantity*watt;
-  if (!Number.isFinite(rate) || !Number.isFinite(watts)) return null;
+  if (!Number.isFinite(rate)) return null;
   const value=rate>0 && rate<0.000001 ? '<0.000001' : price.format(rate);
-  return (includeName ? name+' · ' : '') + decimal.format(line.quantity)+' × '+decimal.format(watt)+
-    ' W = '+decimal.format(watts)+' W · Rs '+value+'/W';
+  return (includeName ? name+' · ' : '') + decimal.format(line.quantity)+(line.quantity===1?' panel':' panels')+' · '+decimal.format(watt)+' W each · Rs '+value+'/W';
 }
 
 export function saleDetails(sale:{sale_items:Line[];discount_amount:number},catalog:Catalog):string[] {

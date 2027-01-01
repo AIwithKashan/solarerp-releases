@@ -8,6 +8,11 @@ import { prisma } from '@/lib/db';
 
 import type { Purchase, PurchaseInsert, PurchaseUpdate, ActionResult, Account } from '@/types/database';
 
+async function isSolar(name: string) {
+  const product = await prisma.product.findFirst({where:{item_name:name.trim()},select:{category:true}});
+  return !!product && /^(solars?|solar panels?)$/i.test(product.category.trim());
+}
+
 const PURCHASES_PATH = '/purchases';
 
 function extractMessage(err: unknown, fallback: string): string {
@@ -202,6 +207,8 @@ export async function createPurchase(payload: PurchaseInsert): Promise<ActionRes
     }
 
     const purchaseDate = payload.purchase_date ? payload.purchase_date.trim() : new Date().toISOString().split('T')[0];
+    if (finalPower!==null && (!Number.isFinite(finalPower)||finalPower<=0)) throw new Error('Invalid power rating');
+    if (!finalPower && await isSolar(payload.item_name)) throw new Error('Enter watts per panel even when pricing by piece.');
     const amount = calculateAmount(payload.accounting_unit, qty, rate, finalPower);
 
     // Generate Invoice No based on existing count
@@ -292,6 +299,12 @@ export async function updatePurchase(payload: PurchaseUpdate): Promise<ActionRes
     updateFields.quantity = qty;
     updateFields.rate = rate;
     updateFields.accounting_unit = unit;
+    if (finalPower!==null && (!Number.isFinite(finalPower)||finalPower<=0)) throw new Error('Invalid power rating');
+    const nextName = fields.item_name?.trim() || currentRecord.item_name;
+    if (!finalPower && (currentRecord.power_watt || nextName !== currentRecord.item_name) && await isSolar(nextName))
+      throw new Error('Enter watts per panel even when pricing by piece.');
+    if (finalPower !== currentRecord.power_watt && await prisma.saleItem.count({where:{item_name:currentRecord.item_name,power_watt:currentRecord.power_watt}}))
+      throw new Error('This panel rating is linked to sales. Changing it would separate those sales from their stock.');
     updateFields.power_watt = finalPower;
     updateFields.amount = calculateAmount(unit, qty, rate, finalPower);
     const newRemaining = updateFields.amount - (currentRecord.paidAmount || 0);

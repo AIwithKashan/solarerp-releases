@@ -608,6 +608,9 @@ function PurchaseForm({
   // Watt-based unit determination
   const isWattBased = ['watt', 'kw'].includes(form.accounting_unit.toLowerCase());
 
+  const solar = products.some(p => p.item_name.trim().toLowerCase()===form.item_name.trim().toLowerCase() && /^(solars?|solar panels?)$/i.test(p.category));
+  const legacyUnrated = editTarget && !editTarget.power_watt && form.item_name === editTarget.item_name;
+  const needsPower = isWattBased || (solar && !legacyUnrated);
   // Live amount calculation
   const qty = parseFloat(form.quantity) || 0;
   const rate = parseFloat(form.rate) || 0;
@@ -637,7 +640,7 @@ function PurchaseForm({
     }
 
     const pVal = Number(form.power_watt);
-    if (isWattBased) {
+    if (needsPower || (solar && form.power_watt.trim())) {
       if (!form.power_watt.trim()) {
         errs.power_watt = 'Power rating (Watts) is required.';
       } else if (isNaN(pVal) || pVal <= 0) {
@@ -657,7 +660,7 @@ function PurchaseForm({
       accounting_unit: form.accounting_unit.trim(),
       quantity:        parseFloat(form.quantity),
       rate:            parseFloat(form.rate),
-      power_watt:      isWattBased ? parseFloat(form.power_watt) : null,
+      power_watt:      (solar || isWattBased) && form.power_watt.trim() ? parseFloat(form.power_watt) : null,
       bilti_no:        form.bilti_no.trim() || null,
       supplier_id:     form.supplier_id,
       supplier_name:   form.supplier_name,
@@ -739,7 +742,7 @@ function PurchaseForm({
             value={form.item_name}
             onChange={(val, unit) => {
               setForm(f => {
-                const next = { ...f, item_name: val };
+                const next = { ...f, item_name: val, power_watt: val===f.item_name ? f.power_watt : '' };
                 if (unit) {
                   next.accounting_unit = unit;
                 }
@@ -766,10 +769,10 @@ function PurchaseForm({
           {errors.accounting_unit && <p className="field-error">{errors.accounting_unit}</p>}
         </div>
 
-        {/* 6. Power (Watt) - Shown ONLY for Watt-based units using Framer Motion */}
+        {/* 6. Rated power is independent of pricing unit using Framer Motion */}
         <div className="field-group">
           <AnimatePresence initial={false}>
-            {isWattBased && (
+            {(solar || isWattBased) && (
               <motion.div
                 key="power-watt-field"
                 initial={{ height: 0, opacity: 0 }}
@@ -778,7 +781,7 @@ function PurchaseForm({
                 transition={{ duration: 0.22, ease: 'easeInOut' }}
                 style={{ overflow: 'hidden' }}
               >
-                <label className="field-label">Power (Watt) *</label>
+                <label className="field-label">{solar ? 'Watts per panel' : 'Power (Watt)'}{needsPower ? ' *' : ' (optional)'}</label>
                 <div className="input-wrapper">
                   <Zap size={16} className="input-icon" />
                   <input
@@ -789,7 +792,7 @@ function PurchaseForm({
                     value={form.power_watt}
                     onChange={e => setForm(f => ({ ...f, power_watt: e.target.value }))}
                     disabled={isPending}
-                    required={isWattBased}
+                    required={needsPower}
                   />
                 </div>
                 {errors.power_watt && <p className="field-error" style={{ marginTop: '4px' }}>{errors.power_watt}</p>}
@@ -1038,14 +1041,14 @@ function PurchaseTable({
                   <td data-label="Invoice #" style={{ fontWeight: 700, color: 'var(--c-text-muted)', whiteSpace: 'nowrap' }}>{pur.invoice_no}</td>
                   <td className="td-title" data-label="Item Name" style={{ fontWeight: 600, maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {pur.item_name}
-                    {pur.power_watt && ['watt', 'kw'].includes(pur.accounting_unit.toLowerCase()) && (
+                    {!!pur.power_watt && (
                       <span className="badge-power" style={{
                         marginLeft: '8px', padding: '2px 6px',
                         background: 'var(--c-bg-success)', color: 'var(--c-success)',
                         borderRadius: '4px', fontSize: '0.7rem', fontWeight: 600,
                         border: '1px solid rgba(16, 185, 129, 0.2)'
                       }}>
-                        {pur.power_watt}W
+                        {' '}{pur.power_watt} W
                       </span>
                     )}
                     {pur.bilti_no && (
@@ -1077,7 +1080,7 @@ function PurchaseTable({
                   <td data-label="Quantity" style={{ fontWeight: 500 }}>{pur.quantity}</td>
                   <td data-label="Rate (PKR)">
                     {formatPKR(pur.rate)}
-                    {pur.power_watt && ['watt', 'kw'].includes(pur.accounting_unit.toLowerCase()) && <span style={{ color: 'var(--c-text-subtle)', fontSize: '0.75rem', fontWeight: 400 }}> /W</span>}
+                    {pur.power_watt && ['watt', 'kw'].includes(pur.accounting_unit.toLowerCase()) && <span style={{ color: 'var(--c-text-subtle)', fontSize: '0.75rem', fontWeight: 400 }}>{pur.accounting_unit.toLowerCase()==='kw'?' /kW':' /W'}</span>}
                   </td>
                   <td data-label="Amount (PKR)" style={{ textAlign: 'right', fontWeight: 700, color: 'var(--c-primary)' }}>{formatPKR(pur.amount)}</td>
                   <td data-label="Remaining Due" style={{ textAlign: 'right', fontWeight: 700, color: (pur.remainingAmount || 0) <= 0 ? 'var(--c-success)' : 'var(--c-danger)' }}>
@@ -1154,13 +1157,13 @@ function PurchaseTable({
                   <p className="card-type">Unit: {pur.accounting_unit}</p>
                   <h4 className="card-title" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={pur.item_name}>
                     {pur.item_name}
-                    {pur.power_watt && ['watt', 'kw'].includes(pur.accounting_unit.toLowerCase()) && (
+                    {!!pur.power_watt && (
                       <span style={{
                         marginLeft: '8px', padding: '2px 6px',
                         background: 'var(--c-bg-success)', color: 'var(--c-success)',
                         borderRadius: '4px', fontSize: '0.65rem', fontWeight: 700,
                       }}>
-                        {pur.power_watt}W
+                        {' '}{pur.power_watt} W
                       </span>
                     )}
                   </h4>
@@ -1174,7 +1177,7 @@ function PurchaseTable({
                       <span style={{ color: 'var(--c-text-muted)' }}>Unit:</span>
                       <span style={{ fontWeight: 600 }}>{pur.accounting_unit}</span>
                     </div>
-                    {pur.power_watt && ['watt', 'kw'].includes(pur.accounting_unit.toLowerCase()) && (
+                    {!!pur.power_watt && (
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '8px' }}>
                         <span style={{ color: 'var(--c-text-muted)' }}>Power:</span>
                         <span style={{ fontWeight: 600 }}>{pur.power_watt} Watts</span>
@@ -1192,7 +1195,7 @@ function PurchaseTable({
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: '8px' }}>
                       <span style={{ color: 'var(--c-text-muted)' }}>Rate:</span>
-                      <span>PKR {formatPKR(pur.rate)}{pur.power_watt && ['watt', 'kw'].includes(pur.accounting_unit.toLowerCase()) && ' /W'}</span>
+                      <span>PKR {formatPKR(pur.rate)}{pur.power_watt && ['watt', 'kw'].includes(pur.accounting_unit.toLowerCase()) && (pur.accounting_unit.toLowerCase()==='kw'?' /kW':' /W')}</span>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', marginTop: '4px' }}>
                       <span style={{ fontWeight: 700, color: 'var(--c-text)' }}>Subtotal:</span>

@@ -98,7 +98,7 @@ export default function PurchaseModule({
           </div>
           <div style={{ flex: 1 }}>
             <h1 className="form-title">Purchases Report</h1>
-            <p className="form-subtitle">Panel rates show quantity × watts per panel and purchase price in Rs/W.</p>
+            <p className="form-subtitle">Panel rates show quantity, watts per panel and purchase price in Rs/W.</p>
           </div>
           
           <div className="form-actions">
@@ -201,7 +201,7 @@ export default function PurchaseModule({
                       <td className="td-title" data-label="Supplier">{p.supplier_name}</td>
                       <td data-label="Item">
                         {p.item_name}
-                        {p.power_watt > 0 && <span style={{ color: 'var(--c-text-muted)', marginLeft: '8px', fontSize: '0.85rem' }}>({p.power_watt}W)</span>}
+                        {p.power_watt > 0 && <span style={{ color: 'var(--c-text-muted)', marginLeft: '8px', fontSize: '0.85rem' }}> ({p.power_watt} W)</span>}
                       </td>
                       <td data-label="Panel details (Rs/W)">
                         {p.panelRate ? <PanelDetails lines={[p.panelRate]} /> : '—'}

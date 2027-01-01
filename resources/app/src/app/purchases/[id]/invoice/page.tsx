@@ -236,7 +236,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
                 <td style={{ textAlign: 'right', fontWeight: 500 }}>{purchase.quantity}</td>
                 <td style={{ textAlign: 'right' }}>
                   {formatPKR(purchase.rate)}
-                  {purchase.power_watt && ['watt', 'kw'].includes(purchase.accounting_unit.toLowerCase()) && <span style={{ fontSize: '0.75rem', color: 'var(--c-text-subtle)' }}> /W</span>}
+                  {purchase.power_watt && ['watt', 'kw'].includes(purchase.accounting_unit.toLowerCase()) && <span style={{ fontSize: '0.75rem', color: 'var(--c-text-subtle)' }}>{purchase.accounting_unit.toLowerCase()==='kw'?' /kW':' /W'}</span>}
                 </td>
                 <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--c-primary)' }}>
                   {formatPKR(purchase.amount)}

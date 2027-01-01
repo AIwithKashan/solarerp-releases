@@ -29,7 +29,7 @@ const ok=async fn=>{const r=await fn;assert.ok(r.success,r.error);return r.data}
 const {panelDetail,saleDetails}=require('../src/lib/panelRates.ts');
 const catalog=new Map([['panel','Solars'],['inverter','Inverters']]);
 const sample={item_name:'Panel',power_watt:550,quantity:2,rate:16500,accounting_unit:'Number'};
-const detail='Panel · 2 × 550 W = 1,100 W · Rs 30.00/W';
+const detail='Panel · 2 panels · 550 W each · Rs 30.00/W';
 for(const [accounting_unit,rate] of [['Number',16500],['Watt',30],['kW',30000]])
   assert.equal(panelDetail({...sample,accounting_unit,rate},catalog),detail);
 for(const bad of [{power_watt:null},{power_watt:0},{quantity:0},{accounting_unit:'Box'},{item_name:'Inverter',accounting_unit:'Watt'}])
@@ -102,8 +102,8 @@ assert.equal(sales[0].bill_no,'A-0042');
 assert.equal(buys.length,1);
 assert.equal(sales[0].net_total,790);
 assert.equal(buys[0].amount,1375);
-assert.equal(buys[0].panelRate,'10 × 550 W = 5,500 W · Rs 0.25/W');
-assert.deepEqual(sales[0].panelRates.slice().sort(),['Panel · 1 × 550 W = 550 W · Rs 0.363636/W (before discount)','Panel · 2 × 550 W = 1,100 W · Rs 0.50/W (before discount)']);
+assert.equal(buys[0].panelRate,'10 panels · 550 W each · Rs 0.25/W');
+assert.deepEqual(sales[0].panelRates.slice().sort(),['Panel · 1 panel · 550 W each · Rs 0.363636/W (before discount)','Panel · 2 panels · 550 W each · Rs 0.50/W (before discount)']);
 const buyerLedger=await report('buyer'),supplierLedger=await report('supplier');
 assert.equal(buyerLedger.closingBalance,700);
 assert.equal(buyerLedger.transactions.find(t=>t.sourceId===sale.id).bill_no,'A-0042');

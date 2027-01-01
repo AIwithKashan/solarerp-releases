@@ -100,7 +100,7 @@ export default function SaleModule({
           </div>
           <div style={{ flex: 1 }}>
             <h1 className="form-title">Sales Report</h1>
-            <p className="form-subtitle">Panel rates show quantity × watts per panel and Rs/W before invoice discounts.</p>
+            <p className="form-subtitle">Panel rates show quantity, watts per panel and Rs/W before invoice discounts.</p>
           </div>
           
           <div className="form-actions">

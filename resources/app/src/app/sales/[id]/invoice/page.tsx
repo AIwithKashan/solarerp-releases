@@ -247,7 +247,7 @@ export default async function SalesInvoicePage({ params }: { params: Promise<{ i
                     <td style={{ textAlign: 'right', fontWeight: 500 }}>{it.quantity}</td>
                     <td style={{ textAlign: 'right' }}>
                       {formatPKR(it.rate)}
-                      {it.power_watt && ['watt', 'kw'].includes(it.accounting_unit.toLowerCase()) && <span style={{ fontSize: '0.75rem', color: 'var(--c-text-subtle)' }}> /W</span>}
+                      {it.power_watt && ['watt', 'kw'].includes(it.accounting_unit.toLowerCase()) && <span style={{ fontSize: '0.75rem', color: 'var(--c-text-subtle)' }}>{it.accounting_unit.toLowerCase()==='kw'?' /kW':' /W'}</span>}
                     </td>
                     <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--c-primary)' }}>
                       {formatPKR(it.amount)}
@@ -341,7 +341,7 @@ export default async function SalesInvoicePage({ params }: { params: Promise<{ i
               </>
             )}
             
-            <div style={{ color: 'var(--c-text-muted)', fontWeight: 600 }}>Discount ({sale.discount_percent}%):</div>
+            <div style={{ color: 'var(--c-text-muted)', fontWeight: 600 }}>Discount ({Number(sale.discount_percent || 0).toFixed(2)}%):</div>
             <div style={{ textAlign: 'right', color: '#ef4444' }}>- PKR {formatPKR(sale.discount_amount)}</div>
             
             <div style={{ color: 'var(--c-text-muted)', fontWeight: 600, borderTop: '1px solid var(--c-border)', paddingTop: '8px' }}>Net Total:</div>

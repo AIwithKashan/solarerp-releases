@@ -32,7 +32,7 @@ export async function loadBooks(date:string, excludeVoucherId?:string, tx?:Prism
   const report=balanceSheet({accounts,purchases,sales,receipts,vouchers,payments,journals},date);
   const ledger=new Map(Array.from(report.accounts,([id,a])=>[id,{...a,opening:0,debit:0,credit:0,
     balance:report.balances.get(id) ?? 0,lines:[] as typeof report.entries}]));
-  report.entries.sort((a,b)=>a.date.localeCompare(b.date)||a.ref.localeCompare(b.ref));
+  report.entries.sort((a,b)=>a.date.localeCompare(b.date)||a.ref.localeCompare(b.ref)||Number(a.kind==='receipt')-Number(b.kind==='receipt'));
   for(const entry of report.entries) {
     const row=ledger.get(entry.id)!;
     row.lines.push(entry);
@@ -53,7 +53,7 @@ export function stock(b:Books) {
     const row=rows.get(JSON.stringify([p.item_name.trim(),p.power_watt||0]))!;
     row.total_in+=p.quantity;
     row.total_value_in+=money(cents(p.amount));
-    row.accounting_unit=p.accounting_unit;
+    row.accounting_unit=p.power_watt && /^(watt|kw|number|nos\.?|pcs|pieces?|units?|each|n\/o)$/i.test(p.accounting_unit.trim()) ? 'pcs' : p.accounting_unit;
   }
   for(const row of Array.from(rows.values())) row.total_out=row.total_in-row.current_stock;
   return Array.from(rows.values()).sort((a,b)=>a.item_name.localeCompare(b.item_name));

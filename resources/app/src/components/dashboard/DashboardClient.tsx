@@ -357,23 +357,23 @@ export default function DashboardClient({
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '12px', background: 'var(--c-bg-alt)', borderRadius: '12px', border: '1px solid var(--c-border)' }}>
                   <div style={{ 
                     width: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                    background: act.source_type.includes('SALE') ? 'color-mix(in srgb, #0ea5e9 15%, transparent)' : act.source_type.includes('PURCHASE') ? 'var(--c-warning-light)' : 'var(--c-primary-light)',
-                    color: act.source_type.includes('SALE') ? '#0ea5e9' : act.source_type.includes('PURCHASE') ? 'var(--c-warning)' : 'var(--c-primary)'
+                    background: act.source_type === 'Sale' ? 'color-mix(in srgb, #0ea5e9 15%, transparent)' : act.source_type === 'Purchase' ? 'var(--c-warning-light)' : 'var(--c-primary-light)',
+                    color: act.source_type === 'Sale' ? '#0ea5e9' : act.source_type === 'Purchase' ? 'var(--c-warning)' : 'var(--c-primary)'
                   }}>
-                    {act.source_type.includes('SALE') ? <TrendingUp size={20} /> : act.source_type.includes('PURCHASE') ? <ShoppingCart size={20} /> : <Landmark size={20} />}
+                    {act.source_type === 'Sale' ? <TrendingUp size={20} /> : act.source_type === 'Purchase' ? <ShoppingCart size={20} /> : <Landmark size={20} />}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, color: 'var(--c-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {act.account_name || 'Cash/Bank Entry'}
+                      {act.description}
                     </div>
                     <div style={{ fontSize: '0.8rem', color: 'var(--c-text-muted)', display: 'flex', gap: '8px' }}>
-                      <span>{act.ref_no || act.source_type}</span>
+                      <span>{act.txn_date}</span>
                       <span>•</span>
-                      <span>{formatRelativeTime(act.txn_date)}</span>
+                      <span>{formatRelativeTime(act.created_at)}</span>
                     </div>
                   </div>
-                  <div style={{ fontWeight: 600, color: act.credit > 0 ? 'var(--c-danger)' : 'var(--c-primary)', whiteSpace: 'nowrap' }}>
-                    {act.credit > 0 ? '-' : '+'}{formatCurrency(act.debit || act.credit)}
+                  <div style={{ fontWeight: 600, color: act.outgoing ? 'var(--c-danger)' : 'var(--c-primary)', whiteSpace: 'nowrap' }}>
+                    {act.outgoing ? '-' : '+'}{formatCurrency(act.amount)}
                   </div>
                 </div>
               ))

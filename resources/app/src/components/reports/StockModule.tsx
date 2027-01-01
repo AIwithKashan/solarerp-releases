@@ -167,7 +167,7 @@ export default function StockModule({
                     <tr key={idx} className="data-row">
                       <td className="td-title" data-label="Item Name">
                         {item.item_name}
-                        {item.power_watt > 0 && ['watt', 'kw'].includes(item.accounting_unit.toLowerCase()) && <span style={{ color: 'var(--c-text-muted)', marginLeft: '8px', fontSize: '0.85rem' }}>({item.power_watt}W)</span>}
+                        {item.power_watt > 0 && <span style={{ color: 'var(--c-text-muted)', marginLeft: '8px', fontSize: '0.85rem' }}> ({item.power_watt} W each)</span>}
                       </td>
                       <td data-label="Total In" style={{ textAlign: 'center', color: 'var(--c-text-muted)' }}>{item.total_in} <span style={{ fontSize: '0.8em' }}>{item.accounting_unit}</span></td>
                       <td data-label="Total Out" style={{ textAlign: 'center', color: 'var(--c-text-muted)' }}>{item.total_out} <span style={{ fontSize: '0.8em' }}>{item.accounting_unit}</span></td>
